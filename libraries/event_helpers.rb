@@ -363,11 +363,15 @@ module Opennms
                         end
 
                         clean_filename = r.source_name_from_file(name)
+                        xml_payload = local_definitions[name].to_s.dup.force_encoding('UTF-8')
+                        xml_payload = xml_payload.encode('UTF-8', 'ISO-8859-1', invalid: :replace, undef: :replace) unless xml_payload.valid_encoding?
+                        local_definitions[name] = xml_payload
+
                         body << "--#{boundary}\r\n"
                         body << %(Content-Disposition: form-data; name="upload"; filename="#{clean_filename}.xml"\r\n)
                         body << "Content-Type: application/xml\r\n"
                         body << "\r\n"
-                        body << local_definitions[name]
+                        body << xml_payload
                         body << "\r\n"
 
                         if source_object.nil? && item[:position].to_s == 'bottom'
