@@ -40,8 +40,8 @@ action_class do
   include Opennms::Cookbook::JmsNbTemplate
 
   def ensure_jms_plugin_installed!
-    unless node['opennms']['plugin']['addl'].include?('opennms-plugin-northbounder-jms')
-      raise 'The opennms-plugin-northbounder-jms plugin must be installed to use the jms_nb_destination resource.'
+    unless node['opennms']['plugin']['addl'].include?("#{node['opennms']['package']}-plugin-northbounder-jms")
+      raise "The #{node['opennms']['package']}-plugin-northbounder-jms plugin must be installed to use the jms_nb_destination resource."
     end
   end
 

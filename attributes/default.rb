@@ -29,6 +29,7 @@ default['opennms']['start_opts'] = ''
 # set to '' if you want to re-enable OOTB behavior (but you should not do this if using any of the opennms resources)
 default['opennms']['timeout_start_sec'] = '10min'
 default['opennms']['version'] = '34.1.0-1'
+default['opennms']['package'] = 'opennms'
 default['java']['version'] = '17'
 default['opennms']['jre_path'] = nil
 default['opennms']['allow_downgrade'] = false
@@ -53,6 +54,7 @@ default['opennms']['upgrade_dirs'] = [
 # * opennms-plugin-provisioning-snmp-asset
 # * opennms-plugin-provisioning-snmp-hardware-inventory
 # * opennms-plugin-provisioning-wsman-asset
+# NOTE: use `meridian-plugin-`... when installing Meridian
 default['opennms']['plugin']['addl'] = []
 default['opennms']['addl_handlers'] = []
 # change to true to generate a random password
@@ -1306,3 +1308,4 @@ default['opennms']['kafka']['producer_client'] = { 'bootstrap.servers' => '127.0
 #  This will create a file named `$OPENNMS_HOME/etc/featuresBoot.d/kafka_producer.boot` with contents `opennms-kafka-producer`.
 default['opennms']['features_boot']['files'] = {}
 default['opennms']['manage_hostname'] = true
+default['opennms']['service_actions'] = [:enable, :start]

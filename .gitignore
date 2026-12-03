@@ -19,3 +19,4 @@ kitchen.local*
 Gemfile.lock
 Policyfile.lock.json
 policyfiles/*.lock.json
+test/integration/data_bags/meridian_credentials

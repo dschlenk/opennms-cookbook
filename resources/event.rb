@@ -255,7 +255,7 @@ action :delete do
       file "#{node['opennms']['conf']['home']}/etc/#{new_resource.file}" do
         action :nothing
         delayed_action :delete
-        notifies :create, "template[#{node['opennms']['conf']['home']}/etc/eventconf.xml]", :immediately
+        notifies :create, "template[#{node['opennms']['conf']['home']}/etc/eventconf.xml]"
       end
     end
   end

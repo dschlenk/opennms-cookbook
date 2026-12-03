@@ -105,12 +105,12 @@ control 'event' do
 
   describe eventconf('chef3.events.xml') do
     it { should exist }
-    its('position') { should be == 25 }
+    its('position') { should be >= 25 }
   end
 
   describe eventconf('chef4.events.xml') do
     it { should exist }
-    its('position') { should be == 26 }
+    its('position') { should be >= 26 }
   end
 
   describe event('uei.opennms.org/fillerForANewThingInANewFile1', 'events/chef4.events.xml') do

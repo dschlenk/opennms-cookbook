@@ -21,9 +21,9 @@
 if !node['opennms']['upgrade'] && upgrade.upgrade?
   Chef::Log.warn('The current version does not match the configured version, but upgrades are disabled.')
   return
-elsif node['opennms']['version'].to_i != 34
-  Chef::Log.warn("OpenNMS version #{node['opennms']['version']} is not supported by this version of the opennms cookbook.")
-  return
+elsif (node['opennms']['package'].eql?('opennms') && node['opennms']['version'].to_i != 34) || (node['opennms']['package'].eql?('meridian') && node['opennms']['version'].to_i != 2025)
+  Chef::Log.warn("OpenNMS#{node['opennms']['package'].eql?('meridian') ? ' Meridian' : ''} version #{node['opennms']['version']} is not supported by this version of the opennms cookbook.")
+  raise Chef::Exceptions::ValidationFailed, "OpenNMS#{node['opennms']['package'].eql?('meridian') ? ' Meridian' : ''} version #{node['opennms']['version']} is not supported by this version of the opennms cookbook."
 end
 
 %w(addressable).each do |g|
@@ -73,10 +73,13 @@ file '/etc/systemd/system/opennms.service.d/timeout.conf' do
   notifies :run, 'execute[reload systemd]', :immediately
 end
 
-# configure base templates before we get started
+# configure offline resources before we install/start to minimize need for restarts after initial install
 include_recipe 'opennms::rrdtool' if node['opennms']['rrdtool']['enabled']
 include_recipe 'opennms::kafka_producer' if node['opennms']['kafka']['producer']['enabled']
 include_recipe 'opennms::base_templates'
+include_recipe 'opennms::templates'
+include_recipe 'opennms::default_resources'
+
 execute 'install' do
   cwd onms_home
   user node['opennms']['username']
@@ -87,7 +90,29 @@ end
 service 'opennms' do
   timeout start_timeout
   supports status: true, restart: true
-  action [:enable, :start]
+  action node['opennms']['service_actions']
+end
+
+node.run_state['opennms_restart'] = false
+ruby_block 'MARK_OPENNMS_RESTART' do
+  block do
+    Chef::Log.info('Marking OpenNMS service for restart')
+    Chef.run_context.node.run_state['opennms_restart'] = true
+  end
+  action :nothing
+end
+
+ruby_block 'DELAYED_OPENNMS_RESTART' do
+  action :nothing
+  delayed_action :run
+  notifies :restart, 'service[opennms]'
+  only_if do
+    Chef::Log.warn("do I need to restart? #{node.run_state['opennms_restart']}")
+    node.run_state['opennms_restart']
+  end
+  block do
+    Chef::Log.info "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
+  end
 end
 
 execute 'reload systemd' do
@@ -96,5 +121,3 @@ execute 'reload systemd' do
 end
 
 include_recipe 'opennms::adminpw'
-include_recipe 'opennms::default_resources'
-include_recipe 'opennms::templates'

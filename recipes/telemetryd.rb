@@ -19,12 +19,6 @@
 # limitations under the License.
 #
 
-mv = Opennms::Helpers.major(node['opennms']['version'])
-template_dir = if node['opennms']['conf']['cookbook'] == 'opennms'
-                 "horizon-#{format(mv, version: node['opennms']['version'])}/"
-               else
-                 ''
-               end
 # configure elasticsearch credentials
 # TODO: move this to a standalone es recipe when event/alarm forwarding implemented
 # TODO: find out if this actually requires a restart
@@ -33,11 +27,11 @@ template_dir = if node['opennms']['conf']['cookbook'] == 'opennms'
 #   'http://localhost:9200' => { 'username' => 'ulf', 'password' => 'ulf' }
 # }
 template "#{node['opennms']['conf']['home']}/etc/elastic-credentials.xml" do
-  source "#{template_dir}elastic-credentials.xml.erb"
+  source 'elastic-credentials.xml.erb'
   owner 'root'
   group 'root'
   mode '664'
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     hosts: node['opennms']['es']['hosts']
   )
@@ -51,14 +45,13 @@ end
 # like:
 # default['opennms']['es']['flows']['elasticIndexStrategy'] = 'hourly'
 template "#{node['opennms']['conf']['home']}/etc/org.opennms.features.flows.persistence.elastic.cfg" do
-  source "#{template_dir}org.opennms.features.flows.persistence.elastic.cfg.erb"
+  source 'org.opennms.features.flows.persistence.elastic.cfg.erb'
   owner 'root'
   group 'root'
   mode '664'
   variables(
     elastic: node['opennms']['es']['flows']['persistence']
   )
-  only_if { mv.to_i >= 22 }
   only_if { node['opennms'].key?('es') && node['opennms']['es'].key?('flows') && node['opennms']['es']['flows'].key?('persistence') && node['opennms']['es']['flows']['persistence'].key?('url') }
   notifies :create, "template[#{node['opennms']['conf']['home']}/etc/telemetryd-configuration.xml]", :immediately
   notifies :create, "template[#{node['opennms']['conf']['home']}/etc/org.opennms.netmgt.flows.rest.cfg]", :immediately
@@ -67,7 +60,7 @@ end
 # turn on the listeners / adapters
 template "#{node['opennms']['conf']['home']}/etc/telemetryd-configuration.xml" do
   cookbook node['opennms']['telemetryd']['cookbook']
-  source "#{template_dir}telemetryd-configuration.xml.erb"
+  source 'telemetryd-configuration.xml.erb'
   owner 'root'
   group 'root'
   mode '664'
@@ -80,7 +73,7 @@ end
 
 # configure grafana/helm
 template "#{node['opennms']['conf']['home']}/etc/org.opennms.netmgt.flows.rest.cfg" do
-  source "#{template_dir}org.opennms.netmgt.flows.rest.cfg.erb"
+  source 'org.opennms.netmgt.flows.rest.cfg.erb'
   owner 'root'
   group 'root'
   mode '664'

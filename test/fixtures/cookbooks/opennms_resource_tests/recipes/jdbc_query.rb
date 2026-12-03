@@ -13,5 +13,4 @@ opennms_jdbc_query 'ifaceServicesQuery' do
   instance_column 'nodeid'
   query_string 'select ip.nodeid as nodeid,  count(if.serviceid) as service_count from ifservices if left join ipinterface ip on if.ipinterfaceid = ip.id group by ip.nodeid;'
   columns 'nodeid' => { 'alias' => 'nodeid', 'type' => 'string' }, 'service_count' => { 'alias' => 'service_count', 'type' => 'gauge' }
-  notifies :restart, 'service[opennms]', :delayed
 end

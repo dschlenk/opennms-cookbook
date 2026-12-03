@@ -1,7 +1,4 @@
 # frozen_string_literal: true
-log 'Start OpenNMS to perform ReST operations.' do
-  notifies :start, 'service[opennms]', :immediately
-end
 opennms_foreign_source 'localhost'
 opennms_import 'localhost' do
   foreign_source_name 'localhost'
@@ -37,12 +34,4 @@ end
     ip_addr ip
     sync_import false
   end
-end
-
-# best practice is to do all your edits and sync at the end.
-# you might run into inconsistencies if you sync at each
-# step, depending on how fast your hardware is due to the
-# nature of how provisiond works
-log 'sync localhost requisition' do
-  notifies :sync, 'opennms_import[localhost]', :immediately
 end

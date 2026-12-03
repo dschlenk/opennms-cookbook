@@ -39,7 +39,7 @@ end
 action :create do
   u = get_user(new_resource.user_id)
   if u.nil?
-    raise Chef::Exceptions::Validation, 'Password is required for action :create' if new_resource.password.nil?
+    raise Chef::Exceptions::ValidationFailed, 'Password is required for action :create' if new_resource.password.nil?
     converge_if_changed do
       add_user(new_resource)
     end

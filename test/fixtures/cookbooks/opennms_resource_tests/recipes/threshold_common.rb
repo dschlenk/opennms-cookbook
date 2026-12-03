@@ -5,7 +5,6 @@ opennms_poller_service 'ICMP' do
   parameters 'rrd-repository' => { 'value' => '/opt/opennms/share/rrd/response' }, 'rrd-base-name' => { 'value' => 'icmp' }, 'ds-name' => { 'value' => 'icmp' }, 'thresholding-enabled' => { 'value' => 'true' }, 'timeout' => { 'value' => '3000' }
   status 'on'
   class_name 'org.opennms.netmgt.poller.monitors.IcmpMonitor'
-  notifies :restart, 'service[opennms]'
 end
 
 opennms_threshd_package 'cheftest' do

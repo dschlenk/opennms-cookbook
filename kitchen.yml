@@ -35,6 +35,29 @@ verifier:
   name: inspec
 
 platforms:
+  - name: meridian-el9
+    driver:
+      image: dokken/oraclelinux-9
+      pid_one_command: /usr/lib/systemd/systemd
+    lifecycle:
+      pre_converge:
+        - remote: |
+            bash -c 'declare i=0;
+              declare wait=5;
+              declare timeout=300;
+              if ! rpm -q libxcrypt-compat hostname; then
+                while true; do
+                  dnf -y install libxcrypt-compat hostname && break;
+                  if [ ${i} -ge ${timeout} ]; then
+                    echo "Timed out after ${i}s waiting for dnf to complete";
+                    exit 1;
+                  fi;
+                  echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
+                  sleep ${wait};
+                  let i+=${wait};
+                done;
+              fi;
+            '
   - name: oraclelinux-9
     driver:
       image: c1og/opennms-34-oraclelinux-9
@@ -45,24 +68,217 @@ platforms:
             bash -c 'declare i=0;
               declare wait=5;
               declare timeout=300;
-              while true; do
-                dnf -y install libxcrypt-compat hostname && break;
-                if [ ${i} -ge ${timeout} ]; then
-                  echo "Timed out after ${i}s waiting for dnf to complete";
-                  exit 1;
-                fi;
-                echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
-                sleep ${wait};
-                let i+=${wait};
-              done;
+              if ! rpm -q libxcrypt-compat hostname; then
+                while true; do
+                  dnf -y install libxcrypt-compat hostname && break;
+                  if [ ${i} -ge ${timeout} ]; then
+                    echo "Timed out after ${i}s waiting for dnf to complete";
+                    exit 1;
+                  fi;
+                  echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
+                  sleep ${wait};
+                  let i+=${wait};
+                done;
+              fi;
             '
 
 suites:
+  - name: meridian-upgrade
+    excludes:
+      - oraclelinux-9
+      <% if ENV['CI'] %>
+      - meridian-el9
+      <% end %>
+    driver:
+      image: c1og/opennms-33-oraclelinux-9
+      ports:
+        - 1247:8980/tcp
+    provisioner:
+      policyfile: policyfiles/meridian.rb
+    attributes:
+      kafka:
+        broker:
+          zookeeper.connect: localhost:2181
+          hostname: 127.0.0.1
+        init_style: systemd
+        version: 3.9.1
+        checksum: ''
+        sha512_checksum: 1ea204ba73411737a275429ca976d440f007ff0957b90b19be41dc5a4bae52617267769be9f0b5791714d0b3c4c760605bd426faea39edd90763585523fa2cfe
+        scala_version: 2.13
+        jvm_performance_opts: ''
+        gc_log_opts: ''
+        automatic_start: true
+      opennms:
+        kafka:
+          producer:
+            enabled: true
+        plugin:
+          addl:
+            - meridian-plugin-protocol-nsclient
+            - meridian-plugin-provisioning-snmp-hardware-inventory
+            - meridian-plugin-provisioning-snmp-asset
+            - meridian-plugin-northbounder-jms
+        rrdtool:
+          enabled: true
+        templates: true
+        users:
+          admin:
+            vault: meridian_credentials
+    verifier:
+      inspec_tests:
+        - path: test/integration/meridian
+        - path: test/integration/kafka
+        - path: test/integration/avail_category
+        - path: test/integration/avail_view_section
+        - path: test/integration/collection_graph_file
+        - path: test/integration/collection_graph
+        - path: test/integration/collection_package
+        - path: test/integration/collection_service
+        - path: test/integration/correlation
+        - path: test/integration/dashlet
+        - path: test/integration/destination_path
+        - path: test/integration/disco_range
+        - path: test/integration/disco_specific
+        - path: test/integration/disco_url
+        - path: test/integration/eventconf
+        - path: test/integration/event
+        - path: test/integration/expression
+        - path: test/integration/group
+        - path: test/integration/jdbc_collection
+        - path: test/integration/jdbc_collection_service
+        - path: test/integration/jdbc_query
+        - path: test/integration/jms_nb_destination
+        - path: test/integration/jmx
+        - path: test/integration/notifd_autoack
+        - path: test/integration/notification_command
+        - path: test/integration/notification
+        - path: test/integration/poller
+        - path: test/integration/poll_outage
+        - path: test/integration/resource_type
+        - path: test/integration/response_graph
+        - path: test/integration/role
+        - path: test/integration/script
+        - path: test/integration/snmp_collection_group
+        - path: test/integration/snmp_collection_service
+        - path: test/integration/snmp_config_definition
+        - path: test/integration/snmp_config_profile
+        - path: test/integration/statsd
+        - path: test/integration/surveillance_view
+        - path: test/integration/syslog_file
+        - path: test/integration/system_def
+        - path: test/integration/threshd_package
+        - path: test/integration/threshold
+        - path: test/integration/translation_specs
+        - path: test/integration/wallboard
+        - path: test/integration/wsman_collection_service
+        - path: test/integration/wsman_group
+        - path: test/integration/wsman_system_definition
+        - path: test/integration/xml_collection
+        - path: test/integration/xml_collection_service
+        - path: test/integration/xml_group
+        - path: test/integration/xml_source
+  - name: meridian-2025
+    driver:
+      ports:
+        - 1247:8980/tcp
+    excludes:
+      - oraclelinux-9
+      <% if ENV['CI'] %>
+      - meridian-el9
+      <% end %>
+    provisioner:
+      policyfile: policyfiles/meridian.rb
+    attributes:
+      kafka:
+        broker:
+          zookeeper.connect: localhost:2181
+          hostname: 127.0.0.1
+        init_style: systemd
+        version: 3.9.1
+        checksum: ''
+        sha512_checksum: 1ea204ba73411737a275429ca976d440f007ff0957b90b19be41dc5a4bae52617267769be9f0b5791714d0b3c4c760605bd426faea39edd90763585523fa2cfe
+        scala_version: 2.13
+        jvm_performance_opts: ''
+        gc_log_opts: ''
+        automatic_start: true
+      opennms:
+        kafka:
+          producer:
+            enabled: true
+        plugin:
+          addl:
+            - meridian-plugin-protocol-nsclient
+            - meridian-plugin-provisioning-snmp-hardware-inventory
+            - meridian-plugin-provisioning-snmp-asset
+            - meridian-plugin-northbounder-jms
+        rrdtool:
+          enabled: true
+        scv:
+          vault: creds
+        templates: true
+        users:
+          admin:
+            vault: meridian_credentials
+    verifier:
+      inspec_tests:
+        - path: test/integration/meridian
+        - path: test/integration/kafka
+        - path: test/integration/avail_category
+        - path: test/integration/avail_view_section
+        - path: test/integration/collection_graph_file
+        - path: test/integration/collection_graph
+        - path: test/integration/collection_package
+        - path: test/integration/collection_service
+        - path: test/integration/correlation
+        - path: test/integration/dashlet
+        - path: test/integration/destination_path
+        - path: test/integration/disco_range
+        - path: test/integration/disco_specific
+        - path: test/integration/disco_url
+        - path: test/integration/eventconf
+        - path: test/integration/event
+        - path: test/integration/expression
+        - path: test/integration/group
+        - path: test/integration/jdbc_collection
+        - path: test/integration/jdbc_collection_service
+        - path: test/integration/jdbc_query
+        - path: test/integration/jms_nb_destination
+        - path: test/integration/jmx
+        - path: test/integration/notifd_autoack
+        - path: test/integration/notification_command
+        - path: test/integration/notification
+        - path: test/integration/poller
+        - path: test/integration/poll_outage
+        - path: test/integration/resource_type
+        - path: test/integration/response_graph
+        - path: test/integration/role
+        - path: test/integration/script
+        - path: test/integration/snmp_collection_group
+        - path: test/integration/snmp_collection_service
+        - path: test/integration/snmp_config_definition
+        - path: test/integration/snmp_config_profile
+        - path: test/integration/statsd
+        - path: test/integration/surveillance_view
+        - path: test/integration/syslog_file
+        - path: test/integration/system_def
+        - path: test/integration/threshd_package
+        - path: test/integration/threshold
+        - path: test/integration/translation_specs
+        - path: test/integration/wallboard
+        - path: test/integration/wsman_collection_service
+        - path: test/integration/wsman_group
+        - path: test/integration/wsman_system_definition
+        - path: test/integration/xml_collection
+        - path: test/integration/xml_collection_service
+        - path: test/integration/xml_group
+        - path: test/integration/xml_source
   - name: recommended
     driver:
       image: dokken/oraclelinux-9
       ports:
         - 1234:8980/tcp
+    excludes:
+      - meridian-el9
     verifier:
       inspec_tests:
         - path: test/integration/default
@@ -78,7 +294,6 @@ suites:
           admin:
             vault: creds
         templates: true
-
   - name: kafka
     provisioner:
       policyfile: policyfiles/kafka.rb
@@ -86,6 +301,8 @@ suites:
       image: dokken/oraclelinux-9
       ports:
         - 1250:8980/tcp
+    excludes:
+      - meridian-el9
     verifier:
       inspec_tests:
         - path: test/integration/default
@@ -118,6 +335,8 @@ suites:
   - name: upgrade
     driver:
       image: c1og/opennms-33-oraclelinux-9
+    excludes:
+      - meridian-el9
     verifier:
       inspec_tests:
         - path: test/integration/default
@@ -125,6 +344,8 @@ suites:
   - name: no_upgrade
     driver:
       image: c1og/opennms-33-oraclelinux-9
+    excludes:
+      - meridian-el9
     provisioner:
       policyfile: policyfiles/no_upgrade.rb
     verifier:
@@ -138,6 +359,8 @@ suites:
       image: dokken/oraclelinux-9
       ports:
         - 8980:8980/tcp
+    excludes:
+      - meridian-el9
   - name: plugins
     attributes:
       opennms:
@@ -147,6 +370,8 @@ suites:
             - opennms-plugin-provisioning-snmp-hardware-inventory
             - opennms-plugin-provisioning-snmp-asset
             - opennms-plugin-northbounder-jms
+    excludes:
+      - meridian-el9
   - name: avail_category
     provisioner:
       policyfile: policyfiles/avail_category.rb
@@ -154,6 +379,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_category
+    excludes:
+      - meridian-el9
   - name: avail_view_section
     provisioner:
       policyfile: policyfiles/avail_view_section.rb
@@ -161,6 +388,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_view_section
+    excludes:
+      - meridian-el9
   - name: avail_view_section_mod
     provisioner:
       policyfile: policyfiles/avail_view_section_mod.rb
@@ -168,6 +397,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_view_section_mod
+    excludes:
+      - meridian-el9
   - name: collection_graph
     provisioner:
       policyfile: policyfiles/collection_graph.rb
@@ -175,6 +406,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_graph
+    excludes:
+      - meridian-el9
   - name: collection_graph_file
     provisioner:
       policyfile: policyfiles/collection_graph_file.rb
@@ -182,6 +415,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_graph_file
+    excludes:
+      - meridian-el9
   - name: collection_package
     provisioner:
       policyfile: policyfiles/collection_package.rb
@@ -189,6 +424,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package
+    excludes:
+      - meridian-el9
   - name: collection_package_delete
     provisioner:
       policyfile: policyfiles/collection_package_delete.rb
@@ -196,6 +433,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_delete
+    excludes:
+      - meridian-el9
   - name: collection_package_update
     provisioner:
       policyfile: policyfiles/collection_package_update.rb
@@ -203,6 +442,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update
+    excludes:
+      - meridian-el9
   - name: collection_package_update_excludes
     provisioner:
       policyfile: policyfiles/collection_package_update_excludes.rb
@@ -210,6 +451,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_excludes
+    excludes:
+      - meridian-el9
   - name: collection_package_update_ifaliasdomain
     provisioner:
       policyfile: policyfiles/collection_package_update_ifaliasdomain.rb
@@ -217,6 +460,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_ifaliasdomain
+    excludes:
+      - meridian-el9
   - name: collection_package_update_includes
     provisioner:
       policyfile: policyfiles/collection_package_update_includes.rb
@@ -224,6 +469,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_includes
+    excludes:
+      - meridian-el9
   - name: collection_package_update_outage_calendars
     provisioner:
       policyfile: policyfiles/collection_package_update_outage_calendars.rb
@@ -231,6 +478,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_outage_calendars
+    excludes:
+      - meridian-el9
   - name: collection_package_update_sbifalias
     provisioner:
       policyfile: policyfiles/collection_package_update_sbifalias.rb
@@ -238,6 +487,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_sbifalias
+    excludes:
+      - meridian-el9
   - name: collection_package_update_specifics
     provisioner:
       policyfile: policyfiles/collection_package_update_specifics.rb
@@ -245,6 +496,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_specifics
+    excludes:
+      - meridian-el9
   - name: collection_package_update_urls
     provisioner:
       policyfile: policyfiles/collection_package_update_urls.rb
@@ -252,6 +505,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update_urls
+    excludes:
+      - meridian-el9
   - name: collection_service
     provisioner:
       policyfile: policyfiles/collection_service.rb
@@ -259,6 +514,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_service
+    excludes:
+      - meridian-el9
   - name: correlation
     provisioner:
       policyfile: policyfiles/correlation.rb
@@ -266,6 +523,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/correlation
+    excludes:
+      - meridian-el9
   - name: correlation_edit
     provisioner:
       policyfile: policyfiles/correlation_edit.rb
@@ -273,6 +532,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/correlation_edit
+    excludes:
+      - meridian-el9
   - name: dashlet
     provisioner:
       policyfile: policyfiles/dashlet.rb
@@ -280,6 +541,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/dashlet
+    excludes:
+      - meridian-el9
   - name: dashlet_update
     provisioner:
       policyfile: policyfiles/dashlet_update.rb
@@ -287,6 +550,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/dashlet_update
+    excludes:
+      - meridian-el9
   - name: destination_path
     provisioner:
       policyfile: policyfiles/destination_path.rb
@@ -294,6 +559,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/destination_path
+    excludes:
+      - meridian-el9
   - name: disco_range
     provisioner:
       policyfile: policyfiles/disco_range.rb
@@ -301,6 +568,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/disco_range
+    excludes:
+      - meridian-el9
   - name: disco_specific
     provisioner:
       policyfile: policyfiles/disco_specific.rb
@@ -308,6 +577,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/disco_specific
+    excludes:
+      - meridian-el9
   - name: disco_url
     provisioner:
       policyfile: policyfiles/disco_url.rb
@@ -315,6 +586,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/disco_url
+    excludes:
+      - meridian-el9
   - name: eventconf
     provisioner:
       policyfile: policyfiles/eventconf.rb
@@ -322,6 +595,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/eventconf
+    excludes:
+      - meridian-el9
   - name: event
     provisioner:
       policyfile: policyfiles/event.rb
@@ -329,6 +604,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event
+    excludes:
+      - meridian-el9
   - name: event_add_parameters
     provisioner:
       policyfile: policyfiles/event_add_parameters.rb
@@ -336,6 +613,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_add_parameters
+    excludes:
+      - meridian-el9
   - name: event_change_parameters
     provisioner:
       policyfile: policyfiles/event_change_parameters.rb
@@ -343,6 +622,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_change_parameters
+    excludes:
+      - meridian-el9
   - name: event_descr
     provisioner:
       policyfile: policyfiles/event_descr.rb
@@ -350,6 +631,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_descr
+    excludes:
+      - meridian-el9
   - name: event_edit_alarm_data
     provisioner:
       policyfile: policyfiles/event_edit_alarm_data.rb
@@ -357,6 +640,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_alarm_data
+    excludes:
+      - meridian-el9
   - name: event_edit_autoaction
     provisioner:
       policyfile: policyfiles/event_edit_autoaction.rb
@@ -364,6 +649,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_autoaction
+    excludes:
+      - meridian-el9
   - name: event_edit_forward
     provisioner:
       policyfile: policyfiles/event_edit_forward.rb
@@ -371,6 +658,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_forward
+    excludes:
+      - meridian-el9
   - name: event_edit_mouseovertext
     provisioner:
       policyfile: policyfiles/event_edit_mouseovertext.rb
@@ -378,6 +667,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_mouseovertext
+    excludes:
+      - meridian-el9
   - name: event_edit_operinstruct
     provisioner:
       policyfile: policyfiles/event_edit_operinstruct.rb
@@ -385,6 +676,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_operinstruct
+    excludes:
+      - meridian-el9
   - name: event_edit_script
     provisioner:
       policyfile: policyfiles/event_edit_script.rb
@@ -392,6 +685,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_script
+    excludes:
+      - meridian-el9
   - name: event_edit_tticket
     provisioner:
       policyfile: policyfiles/event_edit_tticket.rb
@@ -399,6 +694,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_tticket
+    excludes:
+      - meridian-el9
   - name: event_edit_varbindsdecode
     provisioner:
       policyfile: policyfiles/event_edit_varbindsdecode.rb
@@ -406,6 +703,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_edit_varbindsdecode
+    excludes:
+      - meridian-el9
   - name: event_event_label
     provisioner:
       policyfile: policyfiles/event_label.rb
@@ -413,6 +712,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_label
+    excludes:
+      - meridian-el9
   - name: event_logmsg
     provisioner:
       policyfile: policyfiles/event_logmsg.rb
@@ -420,6 +721,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_logmsg
+    excludes:
+      - meridian-el9
   - name: event_logmsg_dest
     provisioner:
       policyfile: policyfiles/event_logmsg_dest.rb
@@ -427,6 +730,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_logmsg_dest
+    excludes:
+      - meridian-el9
   - name: event_logmsg_notify
     provisioner:
       policyfile: policyfiles/event_logmsg_notify.rb
@@ -434,6 +739,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_logmsg_notify
+    excludes:
+      - meridian-el9
   - name: event_noop
     provisioner:
       policyfile: policyfiles/event_noop.rb
@@ -441,6 +748,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_noop
+    excludes:
+      - meridian-el9
   - name: event_remove_add_alarm_data
     provisioner:
       policyfile: policyfiles/event_remove_add_alarm_data.rb
@@ -448,6 +757,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_alarm_data
+    excludes:
+      - meridian-el9
   - name: event_remove_add_autoaction
     provisioner:
       policyfile: policyfiles/event_remove_add_autoaction.rb
@@ -455,6 +766,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_autoaction
+    excludes:
+      - meridian-el9
   - name: event_remove_add_forward
     provisioner:
       policyfile: policyfiles/event_remove_add_forward.rb
@@ -462,6 +775,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_forward
+    excludes:
+      - meridian-el9
   - name: event_remove_add_script
     provisioner:
       policyfile: policyfiles/event_remove_add_script.rb
@@ -469,6 +784,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_script
+    excludes:
+      - meridian-el9
   - name: event_remove_add_tticket
     provisioner:
       policyfile: policyfiles/event_remove_add_tticket.rb
@@ -476,6 +793,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_tticket
+    excludes:
+      - meridian-el9
   - name: event_remove_add_varbindsdecode
     provisioner:
       policyfile: policyfiles/event_remove_add_varbindsdecode.rb
@@ -483,6 +802,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_add_varbindsdecode
+    excludes:
+      - meridian-el9
   - name: event_remove_alarm_data
     provisioner:
       policyfile: policyfiles/event_remove_alarm_data.rb
@@ -490,6 +811,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_alarm_data
+    excludes:
+      - meridian-el9
   - name: event_remove_autoaction
     provisioner:
       policyfile: policyfiles/event_remove_autoaction.rb
@@ -497,6 +820,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_autoaction
+    excludes:
+      - meridian-el9
   - name: event_remove_forward
     provisioner:
       policyfile: policyfiles/event_remove_forward.rb
@@ -504,6 +829,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_forward
+    excludes:
+      - meridian-el9
   - name: event_remove_script
     provisioner:
       policyfile: policyfiles/event_remove_script.rb
@@ -511,6 +838,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_script
+    excludes:
+      - meridian-el9
   - name: event_remove_tticket
     provisioner:
       policyfile: policyfiles/event_remove_tticket.rb
@@ -518,6 +847,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_tticket
+    excludes:
+      - meridian-el9
   - name: event_remove_varbindsdecode
     provisioner:
       policyfile: policyfiles/event_remove_varbindsdecode.rb
@@ -525,6 +856,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_remove_varbindsdecode
+    excludes:
+      - meridian-el9
   - name: event_severity
     provisioner:
       policyfile: policyfiles/event_severity.rb
@@ -532,6 +865,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/event_severity
+    excludes:
+      - meridian-el9
   - name: expression
     provisioner:
       policyfile: policyfiles/expression.rb
@@ -539,6 +874,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression
+    excludes:
+      - meridian-el9
   - name: expression_change_descr
     provisioner:
       policyfile: policyfiles/expression_change_descr.rb
@@ -546,6 +883,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_change_descr
+    excludes:
+      - meridian-el9
   - name: expression_change_rearm
     provisioner:
       policyfile: policyfiles/expression_change_rearm.rb
@@ -553,6 +892,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_change_rearm
+    excludes:
+      - meridian-el9
   - name: expression_change_relaxed
     provisioner:
       policyfile: policyfiles/expression_change_relaxed.rb
@@ -560,6 +901,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_change_relaxed
+    excludes:
+      - meridian-el9
   - name: expression_change_trigger
     provisioner:
       policyfile: policyfiles/expression_change_trigger.rb
@@ -567,6 +910,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_change_trigger
+    excludes:
+      - meridian-el9
   - name: expression_change_value
     provisioner:
       policyfile: policyfiles/expression_change_value.rb
@@ -574,6 +919,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_change_value
+    excludes:
+      - meridian-el9
   - name: expression_delete
     provisioner:
       policyfile: policyfiles/expression_delete.rb
@@ -581,6 +928,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/expression_delete
+    excludes:
+      - meridian-el9
   - name: foreign_source
     driver:
       ports:
@@ -591,6 +940,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/foreign_source
+    excludes:
+      - meridian-el9
   - name: group
     provisioner:
       policyfile: policyfiles/group.rb
@@ -598,6 +949,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/group
+    excludes:
+      - meridian-el9
   - name: opennms_import
     driver:
       ports:
@@ -608,6 +961,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/import
+    excludes:
+      - meridian-el9
   - name: opennms_import_node
     driver:
       ports:
@@ -618,6 +973,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/import_node
+    excludes:
+      - meridian-el9
   - name: opennms_import_node_interface
     driver:
       ports:
@@ -628,6 +985,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/import_node_interface
+    excludes:
+      - meridian-el9
   - name: opennms_import_node_interface_service
     driver:
       ports:
@@ -638,6 +997,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/import_node_interface_service
+    excludes:
+      - meridian-el9
   - name: jdbc_collection
     provisioner:
       policyfile: policyfiles/jdbc_collection.rb
@@ -645,6 +1006,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_edit
     provisioner:
       policyfile: policyfiles/jdbc_collection_edit.rb
@@ -652,6 +1015,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_edit
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_delete
     provisioner:
       policyfile: policyfiles/jdbc_collection_delete.rb
@@ -659,6 +1024,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_delete
+    excludes:
+      - meridian-el9
   - name: jdbc_query
     provisioner:
       policyfile: policyfiles/jdbc_query.rb
@@ -666,6 +1033,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_query
+    excludes:
+      - meridian-el9
   - name: jdbc_query_edit
     provisioner:
       policyfile: policyfiles/jdbc_query_edit.rb
@@ -673,6 +1042,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_query_edit
+    excludes:
+      - meridian-el9
   - name: jdbc_query_delete
     provisioner:
       policyfile: policyfiles/jdbc_query_delete.rb
@@ -680,6 +1051,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_query_delete
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_service
     provisioner:
       policyfile: policyfiles/jdbc_collection_service.rb
@@ -687,6 +1060,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_service
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_service_edit
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_edit.rb
@@ -694,6 +1069,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_service_edit
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_service_noop
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_noop.rb
@@ -701,6 +1078,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_service_noop
+    excludes:
+      - meridian-el9
   - name: jdbc_collection_service_delete
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_delete.rb
@@ -708,6 +1087,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jdbc_collection_service_delete
+    excludes:
+      - meridian-el9
   - name: jms_nb_destination
     provisioner:
       policyfile: policyfiles/jms_nb_destination.rb
@@ -715,6 +1096,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jms_nb_destination
+    excludes:
+      - meridian-el9
   - name: jms_nb_destination_delete
     provisioner:
       policyfile: policyfiles/jms_nb_destination_delete.rb
@@ -722,6 +1105,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jms_nb_destination_delete
+    excludes:
+      - meridian-el9
   - name: jmx
     provisioner:
       policyfile: policyfiles/jmx.rb
@@ -729,6 +1114,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/jmx
+    excludes:
+      - meridian-el9
   - name: notifd_autoack
     provisioner:
       policyfile: policyfiles/notifd_autoack.rb
@@ -736,6 +1123,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/notifd_autoack
+    excludes:
+      - meridian-el9
   - name: notification
     provisioner:
       policyfile: policyfiles/notification.rb
@@ -743,6 +1132,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/notification
+    excludes:
+      - meridian-el9
   - name: notification_command
     provisioner:
       policyfile: policyfiles/notification_command.rb
@@ -750,6 +1141,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/notification_command
+    excludes:
+      - meridian-el9
   - name: poller
     provisioner:
       policyfile: policyfiles/poller.rb
@@ -757,6 +1150,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/poller
+    excludes:
+      - meridian-el9
   - name: poller_edit
     provisioner:
       policyfile: policyfiles/poller_edit.rb
@@ -764,6 +1159,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/poller_edit
+    excludes:
+      - meridian-el9
   - name: poller_delete
     provisioner:
       policyfile: policyfiles/poller_delete.rb
@@ -771,6 +1168,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/poller_delete
+    excludes:
+      - meridian-el9
   - name: poller_remove_parms
     provisioner:
       policyfile: policyfiles/poller_remove_parms.rb
@@ -778,6 +1177,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/poller_remove_parms
+    excludes:
+      - meridian-el9
   - name: policy
     driver:
       ports:
@@ -788,6 +1189,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/policy
+    excludes:
+      - meridian-el9
   - name: resource_type
     provisioner:
       policyfile: policyfiles/resource_type.rb
@@ -795,6 +1198,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/resource_type
+    excludes:
+      - meridian-el9
   - name: response_graph
     provisioner:
       policyfile: policyfiles/response_graph.rb
@@ -802,6 +1207,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/response_graph
+    excludes:
+      - meridian-el9
   - name: role
     provisioner:
       policyfile: policyfiles/role.rb
@@ -809,6 +1216,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/role
+    excludes:
+      - meridian-el9
   - name: scriptd
     provisioner:
       policyfile: policyfiles/scriptd.rb
@@ -816,6 +1225,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/script
+    excludes:
+      - meridian-el9
   - name: send_event
     driver:
       ports:
@@ -826,6 +1237,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/send_event
+    excludes:
+      - meridian-el9
   - name: service_detector
     driver:
       ports:
@@ -836,6 +1249,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/service_detector
+    excludes:
+      - meridian-el9
   - name: service_detector_delete
     driver:
       ports:
@@ -846,6 +1261,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/service_detector_delete
+    excludes:
+      - meridian-el9
   - name: service_detector_edit
     driver:
       ports:
@@ -856,6 +1273,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/service_detector_edit
+    excludes:
+      - meridian-el9
   - name: service_detector_noop
     driver:
       ports:
@@ -866,6 +1285,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/service_detector_noop
+    excludes:
+      - meridian-el9
   - name: snmp_collection
     provisioner:
       policyfile: policyfiles/snmp_collection.rb
@@ -873,6 +1294,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_collection
+    excludes:
+      - meridian-el9
   - name: snmp_collection_group
     provisioner:
       policyfile: policyfiles/snmp_collection_group.rb
@@ -880,6 +1303,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_collection_group
+    excludes:
+      - meridian-el9
   - name: snmp_collection_group_edit
     provisioner:
       policyfile: policyfiles/snmp_collection_group_edit.rb
@@ -887,6 +1312,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_collection_group_edit
+    excludes:
+      - meridian-el9
   - name: snmp_collection_group_delete
     provisioner:
       policyfile: policyfiles/snmp_collection_group_delete.rb
@@ -894,6 +1321,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_collection_group_delete
+    excludes:
+      - meridian-el9
   - name: snmp_collection_service
     provisioner:
       policyfile: policyfiles/snmp_collection_service.rb
@@ -901,6 +1330,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_collection_service
+    excludes:
+      - meridian-el9
   - name: snmp_config_definition
     provisioner:
       policyfile: policyfiles/snmp_config_definition.rb
@@ -908,6 +1339,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_definition
+    excludes:
+      - meridian-el9
   - name: snmp_config_definition_update
     provisioner:
       policyfile: policyfiles/snmp_config_definition_update.rb
@@ -915,6 +1348,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_definition_update
+    excludes:
+      - meridian-el9
   - name: snmp_config_definition_delete
     provisioner:
       policyfile: policyfiles/snmp_config_definition_delete.rb
@@ -922,6 +1357,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_definition_delete
+    excludes:
+      - meridian-el9
   - name: snmp_config_profile
     provisioner:
       policyfile: policyfiles/snmp_config_profile.rb
@@ -929,6 +1366,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_profile
+    excludes:
+      - meridian-el9
   - name: snmp_config_profile_update
     provisioner:
       policyfile: policyfiles/snmp_config_profile_update.rb
@@ -936,6 +1375,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_profile_update
+    excludes:
+      - meridian-el9
   - name: snmp_config_profile_delete
     provisioner:
       policyfile: policyfiles/snmp_config_profile_delete.rb
@@ -943,6 +1384,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/snmp_config_profile_delete
+    excludes:
+      - meridian-el9
   - name: statsd
     provisioner:
       policyfile: policyfiles/statsd.rb
@@ -950,6 +1393,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/statsd
+    excludes:
+      - meridian-el9
   - name: surveillance_view
     provisioner:
       policyfile: policyfiles/surveillance_view.rb
@@ -957,6 +1402,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/surveillance_view
+    excludes:
+      - meridian-el9
   - name: surveillance_view_mod
     provisioner:
       policyfile: policyfiles/surveillance_view_mod.rb
@@ -964,6 +1411,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/surveillance_view_mod
+    excludes:
+      - meridian-el9
   - name: syslog_file
     provisioner:
       policyfile: policyfiles/syslog_file.rb
@@ -971,6 +1420,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/syslog_file
+    excludes:
+      - meridian-el9
   - name: system_def
     provisioner:
       policyfile: policyfiles/system_def.rb
@@ -978,6 +1429,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/system_def
+    excludes:
+      - meridian-el9
   - name: threshd_package
     provisioner:
       policyfile: policyfiles/threshd_package.rb
@@ -985,6 +1438,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshd_package
+    excludes:
+      - meridian-el9
   - name: threshd_service
     provisioner:
       policyfile: policyfiles/threshd_service.rb
@@ -992,6 +1447,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshd_service
+    excludes:
+      - meridian-el9
   - name: threshold
     provisioner:
       policyfile: policyfiles/threshold.rb
@@ -999,6 +1456,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold
+    excludes:
+      - meridian-el9
   - name: threshold_change_descr
     provisioner:
       policyfile: policyfiles/threshold_change_descr.rb
@@ -1006,6 +1465,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_change_descr
+    excludes:
+      - meridian-el9
   - name: threshold_change_dslabel
     provisioner:
       policyfile: policyfiles/threshold_change_dslabel.rb
@@ -1013,6 +1474,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_change_dslabel
+    excludes:
+      - meridian-el9
   - name: threshold_change_rearm
     provisioner:
       policyfile: policyfiles/threshold_change_rearm.rb
@@ -1020,6 +1483,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_change_rearm
+    excludes:
+      - meridian-el9
   - name: threshold_change_trigger
     provisioner:
       policyfile: policyfiles/threshold_change_trigger.rb
@@ -1027,6 +1492,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_change_trigger
+    excludes:
+      - meridian-el9
   - name: threshold_change_value
     provisioner:
       policyfile: policyfiles/threshold_change_value.rb
@@ -1034,6 +1501,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_change_value
+    excludes:
+      - meridian-el9
   - name: threshold_common
     provisioner:
       policyfile: policyfiles/threshold_common.rb
@@ -1041,6 +1510,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_common
+    excludes:
+      - meridian-el9
   - name: threshold_delete
     provisioner:
       policyfile: policyfiles/threshold_delete.rb
@@ -1048,6 +1519,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/threshold_delete
+    excludes:
+      - meridian-el9
   - name: translation_specs
     provisioner:
       policyfile: policyfiles/translation_specs.rb
@@ -1055,6 +1528,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/translation_specs
+    excludes:
+      - meridian-el9
   - name: user
     provisioner:
       policyfile: policyfiles/user.rb
@@ -1065,6 +1540,8 @@ suites:
     driver:
       ports:
         - 1234:8980/tcp
+    excludes:
+      - meridian-el9
   - name: user_mod
     provisioner:
       policyfile: policyfiles/user_mod.rb
@@ -1075,6 +1552,8 @@ suites:
     driver:
       ports:
         - 1235:8980/tcp
+    excludes:
+      - meridian-el9
   - name: wallboard
     provisioner:
       policyfile: policyfiles/wallboard.rb
@@ -1082,6 +1561,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wallboard
+    excludes:
+      - meridian-el9
   - name: wallboard_mod
     provisioner:
       policyfile: policyfiles/wallboard_mod.rb
@@ -1089,6 +1570,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wallboard_mod
+    excludes:
+      - meridian-el9
   - name: wsman_collection
     provisioner:
       policyfile: policyfiles/wsman_collection.rb
@@ -1096,6 +1579,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wsman_collection
+    excludes:
+      - meridian-el9
   - name: wsman_collection_service
     provisioner:
       policyfile: policyfiles/wsman_collection_service.rb
@@ -1103,6 +1588,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wsman_collection_service
+    excludes:
+      - meridian-el9
   - name: wsman_group
     provisioner:
       policyfile: policyfiles/wsman_group.rb
@@ -1110,6 +1597,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wsman_group
+    excludes:
+      - meridian-el9
   - name: wsman_system_definition
     provisioner:
       policyfile: policyfiles/wsman_system_definition.rb
@@ -1117,6 +1606,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/wsman_system_definition
+    excludes:
+      - meridian-el9
   - name: xml_collection
     provisioner:
       policyfile: policyfiles/xml_collection.rb
@@ -1124,6 +1615,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection
+    excludes:
+      - meridian-el9
   - name: xml_source
     provisioner:
       policyfile: policyfiles/xml_source.rb
@@ -1131,6 +1624,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_source
+    excludes:
+      - meridian-el9
   - name: xml_source_delete
     provisioner:
       policyfile: policyfiles/xml_source_delete.rb
@@ -1138,6 +1633,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_source_delete
+    excludes:
+      - meridian-el9
   - name: xml_group
     provisioner:
       policyfile: policyfiles/xml_group.rb
@@ -1145,6 +1642,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_group
+    excludes:
+      - meridian-el9
   - name: xml_group_delete
     provisioner:
       policyfile: policyfiles/xml_group_delete.rb
@@ -1152,6 +1651,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_group_delete
+    excludes:
+      - meridian-el9
   - name: xml_collection_service
     provisioner:
       policyfile: policyfiles/xml_collection_service.rb
@@ -1159,6 +1660,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_interval
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_interval.rb
@@ -1166,6 +1669,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_interval
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_nothing
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_nothing.rb
@@ -1173,6 +1678,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_nothing
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_port
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_port.rb
@@ -1180,6 +1687,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_port
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_retrycount
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_retrycount.rb
@@ -1187,6 +1696,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_retrycount
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_status
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_status.rb
@@ -1194,6 +1705,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_status
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_threshold
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_threshold.rb
@@ -1201,6 +1714,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_threshold
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_timeout
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_timeout.rb
@@ -1208,6 +1723,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_timeout
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_change_userdefined
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_userdefined.rb
@@ -1215,6 +1732,8 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/xml_collection_service_change_userdefined
+    excludes:
+      - meridian-el9
   - name: xml_collection_service_delete
     provisioner:
       policyfile: policyfiles/xml_collection_service_delete.rb

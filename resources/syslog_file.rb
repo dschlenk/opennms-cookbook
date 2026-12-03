@@ -46,6 +46,6 @@ action :delete do
   declare_resource(:file, "#{onms_etc}/syslog/#{new_resource.filename}") do
     action :nothing
     delayed_action :delete
-    notifies :create, "template[#{onms_etc}/syslogd-configuration.xml]", :immediately
+    notifies :create, "template[#{onms_etc}/syslogd-configuration.xml]"
   end
 end
