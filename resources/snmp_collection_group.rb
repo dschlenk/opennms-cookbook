@@ -118,7 +118,7 @@ action :delete do
     declare_resource(:file, "#{onms_etc}/datacollection/#{new_resource.file}") do
       action :nothing
       delayed_action :delete
-      notifies :create, "template[#{onms_etc}/datacollection-config.xml]", :immediately
+      notifies :create, "template[#{onms_etc}/datacollection-config.xml]"
     end
   end
 end

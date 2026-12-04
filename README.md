@@ -6,7 +6,7 @@ Current version supports Horizon release 36 on EL (redhat, rocky, oracle, etc) 9
 ## Versions
 
 Starting with OpenNMS Horizon 16, the MSB of the version of the cookbook matches the latest MSB of the version of OpenNMS Horizon it supports.
-Starting with cookbook version 33.0.0 and OpenNMS Horizon 33.x.x, each cookbook version only officially supports the major Horizon release for which it is named.
+Starting with cookbook version 33.0.0 and OpenNMS Horizon 33.x.x, each cookbook version only officially supports the major Horizon release for which it is named or the version of Meridian based on that version.
 The version of OpenNMS Horizon is selected via node attribute, defaulting to the latest release at the time the cookbook was released.
 The balance of the version follows semantic versioning - minor version bumps for backwards-compatible new features, third level bumps for bugfix only releases.
 
@@ -376,6 +376,31 @@ See the template and default attributes source for more details on using these t
 * etc/vacuumd-configuration.xml.erb
 * etc/vmware-cim-datacollection-config.xml.erb
 * etc/vmware-datacollection-config.xml.erb
+
+## Meridian
+
+Those using Meridian 2025 can use this cookbook by setting the following node attributes in a wrapper cookbook, environment, role, policy, etc:
+
+```
+default['opennms']['package_name'] = 'meridian'
+default['opennms']['version'] = '2025.0.12-1'
+default['opennms']['manage_repos'] = false
+```
+
+You'll need to provide your own `yum_repository` resource to access the Meridian packages using your credentials. An example:
+
+```
+meridian_repo_credentials = chef_vault_item('meridian_credentials', 'repo')
+yum_repository 'meridian' do
+  description 'Meridian for Red Hat Enterprise Linux and CentOS'
+  baseurl 'https://meridian.opennms.com/packages/2025/stable/rhel9'
+  username meridian_repo_credentials['user']
+  password meridian_repo_credentials['password']
+  gpgkey 'http://yum.opennms.org/OPENNMS-GPG-KEY'
+end
+```
+
+where the username and password are stored in a Chef vault item named `repo` in vault `meridian_credentials`.
 
 ## Copyright and License
 

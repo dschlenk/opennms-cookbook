@@ -10,7 +10,7 @@ action :create do
   execute "create OpenNMS secret #{new_resource.name}" do
     cwd node['opennms']['conf']['home']
     user 'opennms'
-    sensitive true
+    #    sensitive true
     if pw.nil?
       command "bin/scvcli set '#{new_resource.secret_alias}' '#{new_resource.username}' '#{new_resource.password}'"
     else
@@ -24,7 +24,7 @@ action :create_if_missing do
   execute "create OpenNMS secret #{new_resource.name}" do
     cwd node['opennms']['conf']['home']
     user 'opennms'
-    sensitive true
+    #  sensitive true
     if pw.nil?
       command "bin/scvcli set '#{new_resource.secret_alias}' '#{new_resource.username}' '#{new_resource.password}'"
       not_if "bin/scvcli list | grep '#{new_resource.secret_alias}'"

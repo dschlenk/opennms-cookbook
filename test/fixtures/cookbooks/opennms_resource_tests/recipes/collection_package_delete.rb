@@ -3,7 +3,6 @@ include_recipe 'opennms_resource_tests::collection_package'
 opennms_collection_package 'bar' do
   filter "IPADDR != '0.0.0.0'"
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end
 
 opennms_collection_package 'foo' do
@@ -17,5 +16,4 @@ opennms_collection_package 'foo' do
   remote true
   outage_calendars ['ignore localhost on mondays']
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end

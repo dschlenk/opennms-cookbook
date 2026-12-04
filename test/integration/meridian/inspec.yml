@@ -1,10 +1,10 @@
-name: opennms_webopts
-title: OpenNMS webopts
+name: meridian
+title: OpenNMS Meridian
 maintainer: David Schlenk
 copyright: ConvergeOne
 copyright_email: dschlenk@convergeone.com
 license: Apache 2.0
-summary: Verify OpenNMS LWRP webopts works.
+summary: Verify OpenNMS Meridian works
 version: 1.0.0
 supports:
   - os-family: redhat

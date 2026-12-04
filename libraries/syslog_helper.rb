@@ -41,7 +41,7 @@ module Opennms
               variables(config: file)
               action :nothing
               delayed_action :create
-              notifies :restart, 'service[opennms]'
+              notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
             end
           end
         end

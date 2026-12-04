@@ -25,7 +25,7 @@ template "#{onms_home}/etc/org.opennms.features.kafka.producer.cfg" do
   group node['opennms']['groupname']
   mode '0664'
   variables('producer_configs' => node['opennms']['kafka']['producer']['config'])
-  notifies :restart, 'service[opennms]', :delayed
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
 end
 
 # Since client properties often contain secrets, best practice is to populate the producer_client run_state variable elsewhere in your run_list from a secure source like a Chef vault.
@@ -42,7 +42,7 @@ template "#{onms_home}/etc/org.opennms.features.kafka.producer.client.cfg" do
   group node['opennms']['groupname']
   mode '0600'
   variables(lazy { { 'client_configs' => node.run_state['opennms']['kafka']['producer_client'] } })
-  notifies :restart, 'service[opennms]', :delayed
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
 end
 
 node.default['opennms']['features_boot']['files']['kafka_producer'] = 'opennms-kafka-producer'

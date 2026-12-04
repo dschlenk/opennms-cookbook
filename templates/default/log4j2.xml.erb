@@ -107,7 +107,7 @@
     <Console name="ConsoleJson" target="SYSTEM_OUT" follow="true">
       <JsonLayout complete="false" compact="true" eventEol="true" properties="true" stacktraceAsString="true">
         <KeyValuePair key="component" value="${env:OPENNMS_LOG_COMPONENT:-core}"/>
-        <KeyValuePair key="distribution" value="${env:OPENNMS_LOG_DISTRIBUTION:-horizon}"/>
+        <KeyValuePair key="distribution" value="${env:OPENNMS_LOG_DISTRIBUTION:-<%= node['opennms']['package'] %>}"/>
         <KeyValuePair key="environment" value="${env:OPENNMS_ENVIRONMENT:-unspecified}"/>
         <KeyValuePair key="instance" value="${env:OPENNMS_INSTANCE_ID:-OpenNMS}"/>
         <KeyValuePair key="hostname" value="${env:HOSTNAME:-localhost}"/>
@@ -264,6 +264,13 @@
       <appender-ref ref="${console.daemon.output}"/>
     </logger>
 
+<% if node['opennms']['package'].eql?('meridian') -%> 
+
+    <!-- Web authentication audit log -->
+    <logger name="web-audit" additivity="false" level="INFO">
+      <appender-ref ref="WebAuditFile"/>
+    </logger>
+<% end -%>
 
     <!-- Web authentication audit log -->
     <logger name="web-audit" additivity="false" level="INFO">
