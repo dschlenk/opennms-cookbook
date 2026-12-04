@@ -22,7 +22,7 @@ onms_home ||= '/opt/opennms'
 
 include_recipe 'opennms::repositories'
 
-onms_packages = %w(opennms-core opennms-webapp-jetty)
+onms_packages = ["#{node['opennms']['package']}-core", "#{node['opennms']['package']}-webapp-jetty"]
 onms_versions = [node['opennms']['version'], node['opennms']['version']]
 node['opennms']['plugin']['addl'].each do |plugin|
   onms_packages.push plugin
@@ -48,12 +48,19 @@ dnf_package onms_packages do
   action :unlock
   only_if { node['opennms']['upgrade'] && upgrade.upgrade? }
 end
+
+dnf_package onms_packages.map { |p| p.gsub(node['opennms']['package'], 'opennms') } do
+  action [:unlock, :remove]
+  not_if { node['opennms']['package'].eql?('opennms') }
+end
+
 dnf_package onms_packages do
   version onms_versions
   timeout node['yum_timeout']
   flush_cache :before
   action [:install, :lock]
   notifies :run, 'execute[fix-permissions]', :immediately
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
 end
 
 ruby_block 'do post-upgrade cleanup' do

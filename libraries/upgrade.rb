@@ -27,8 +27,15 @@ class Opennms::Upgrade
 
   def upgrade?
     if ::File.exist?("#{@node['opennms']['conf']['home']}/bin/opennms")
-      version = shell_out!("/bin/rpm -q --queryformat '%{VERSION}-%{RELEASE}\n' opennms-core", returns: [0])
-      Chef::Log.debug "Currently installed version of opennms-core: #{version.stdout.chomp}. Going to install #{@node['opennms']['version']}."
+      version = shell_out("/bin/rpm -q --queryformat '%{VERSION}-%{RELEASE}\n' #{@node['opennms']['package']}-core")
+      package = @node['opennms']['package']
+      # support upgrading from horizon
+      if version.exitstatus != 0 && package.eql?('meridian')
+        package = 'opennms'
+        version  = shell_out("/bin/rpm -q --queryformat '%{VERSION}-%{RELEASE}\n' opennms-core")
+      end
+      raise Chef::Exceptions::ValidationFailed, 'opennms seems to be installed without a package manager - cannot upgrade' if version.exitstatus != 0
+      Chef::Log.debug "Currently installed version of #{package}-core: #{version.stdout.chomp}. Going to upgrade to #{@node['opennms']['version']} of #{@node['opennms']['package']}."
       return version.stdout.chomp != @node['opennms']['version']
     end
     false

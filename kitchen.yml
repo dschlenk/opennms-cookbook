@@ -54,16 +54,18 @@ platforms:
             bash -c 'declare i=0;
               declare wait=5;
               declare timeout=300;
-              while true; do
-                dnf -y install libxcrypt-compat hostname && break;
-                if [ ${i} -ge ${timeout} ]; then
-                  echo "Timed out after ${i}s waiting for dnf to complete";
-                  exit 1;
-                fi;
-                echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
-                sleep ${wait};
-                let i+=${wait};
-              done;
+              if ! rpm -q libxcrypt-compat hostname; then
+                while true; do
+                  dnf -y install libxcrypt-compat hostname && break;
+                  if [ ${i} -ge ${timeout} ]; then
+                    echo "Timed out after ${i}s waiting for dnf to complete";
+                    exit 1;
+                  fi;
+                  echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
+                  sleep ${wait};
+                  let i+=${wait};
+                done;
+              fi;
             '
   - name: preinstalled-oraclelinux-10
     driver:
@@ -79,16 +81,18 @@ platforms:
             bash -c 'declare i=0;
               declare wait=5;
               declare timeout=300;
-              while true; do
-                dnf -y install libxcrypt-compat hostname dmidecode iproute && break;
-                if [ ${i} -ge ${timeout} ]; then
-                  echo "Timed out after ${i}s waiting for dnf to complete";
-                  exit 1;
-                fi;
-                echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
-                sleep ${wait};
-                let i+=${wait};
-              done;
+              if ! rpm -q libxcrypt-compat hostname; then
+                while true; do
+                  dnf -y install libxcrypt-compat hostname dmidecode iproute && break;
+                  if [ ${i} -ge ${timeout} ]; then
+                    echo "Timed out after ${i}s waiting for dnf to complete";
+                    exit 1;
+                  fi;
+                  echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
+                  sleep ${wait};
+                  let i+=${wait};
+                done;
+              fi;
             '
 suites:
   - name: recommended
@@ -114,7 +118,6 @@ suites:
           admin:
             vault: creds
         templates: true
-
   - name: kafka
     provisioner:
       policyfile: policyfiles/kafka.rb

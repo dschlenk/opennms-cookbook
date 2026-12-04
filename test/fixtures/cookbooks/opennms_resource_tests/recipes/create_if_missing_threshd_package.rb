@@ -8,7 +8,6 @@ opennms_threshd_package 'create_if_missing cheftest2 with package_name' do
   exclude_ranges [{ 'begin' => '10.1.0.3', 'end' => '10.254.254.254' }]
   include_urls ['file:/opt/opennms/etc/include3']
   services [{ 'name' => 'SNMP', 'interval' => 300_001, 'status' => 'on', 'params' => [{ 'thresholding-group' => 'cheftest2' }] }]
-  notifies :run, 'opennms_send_event[restart_Threshd]'
   action :create_if_missing
 end
 
@@ -21,7 +20,6 @@ opennms_threshd_package 'create_if_missing cheftest3 with package_name' do
   exclude_ranges [{ 'begin' => '10.1.0.3', 'end' => '10.254.254.254' }]
   include_urls ['file:/opt/opennms/etc/include3']
   services [{ 'name' => 'SNMP', 'interval' => 300_001, 'status' => 'on', 'params' => [{ 'thresholding-group' => 'cheftest2' }] }]
-  notifies :run, 'opennms_send_event[restart_Threshd]'
   action :create_if_missing
 end
 
@@ -34,6 +32,5 @@ opennms_threshd_package 'create_if_missing cheftest3 with package_name change' d
   exclude_ranges [{ 'begin' => '10.1.0.4', 'end' => '10.254.254.254' }]
   include_urls ['file:/opt/opennms/etc/include3']
   services [{ 'name' => 'SNMP', 'interval' => 300_001, 'status' => 'on', 'params' => [{ 'thresholding-group' => 'cheftest2' }] }]
-  notifies :run, 'opennms_send_event[restart_Threshd]'
   action :create_if_missing
 end

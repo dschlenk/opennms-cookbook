@@ -6,7 +6,6 @@ opennms_xml_source 'delete a thing' do
   url 'http://{ipaddr}/to-delete'
   collection_name 'foo'
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end
 
 # delete source that has all options that form identity
@@ -18,7 +17,6 @@ opennms_xml_source 'delete big example' do
   request_headers 'User-Agent' => 'HotJava/1.1.2 FCS'
   import_groups ['mygroups.xml']
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end
 
 opennms_xml_source 'delete nothing' do
@@ -29,7 +27,6 @@ opennms_xml_source 'delete nothing' do
   request_headers 'User-Agent' => 'HotJava/1.1.2 FCS'
   import_groups ['mygroups.xml']
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end
 
 opennms_xml_source 'delete nothing minimal' do
@@ -41,5 +38,4 @@ opennms_xml_source 'delete nothing minimal' do
   request_content "<person>\n<firstName>Alejandro</firstName>\n<lastName>Galue</lastName>\n</person>"
   import_groups ['mygroups.xml']
   action :delete
-  notifies :restart, 'service[opennms]', :delayed
 end

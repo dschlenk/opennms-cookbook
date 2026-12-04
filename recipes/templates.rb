@@ -47,7 +47,7 @@ template "#{onms_home}/etc/service-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables lazy {
               {
                 snmp_poller: node['opennms']['services']['snmp_poller'],
@@ -101,7 +101,7 @@ template "#{onms_home}/etc/chart-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     severity_enable: node['opennms']['chart']['severity_enable'],
     outages_enable: node['opennms']['chart']['outages_enable'],
@@ -116,7 +116,7 @@ template "#{onms_home}/etc/nsclient-datacollection-config.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     rrd_repository: node['opennms']['nsclient_datacollection']['rrd_repository'],
     enable_default: node['opennms']['nsclient_datacollection']['enable_default'],
@@ -141,7 +141,7 @@ template "#{onms_home}/etc/enlinkd-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     threads: node['opennms']['enlinkd']['threads'],
     executor_queue_size: node['opennms']['enlinkd']['executor_queue_size'],
@@ -176,7 +176,7 @@ template "#{onms_home}/etc/eventd-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     tcp_address: node['opennms']['eventd']['tcp_address'],
     tcp_port: node['opennms']['eventd']['tcp_port'],
@@ -222,7 +222,7 @@ template "#{onms_home}/etc/javamail-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     default_read_config_name: node['opennms']['javamail_config']['default_read_config_name'],
     default_send_config_name: node['opennms']['javamail_config']['default_send_config_name'],
@@ -268,7 +268,7 @@ template "#{onms_home}/etc/jcifs.properties" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     loglevel: node['opennms']['jcifs']['loglevel'],
     wins: node['opennms']['jcifs']['wins'],
@@ -289,7 +289,7 @@ template "#{onms_home}/etc/microblog-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     default_profile: node['opennms']['microblog']['default_profile']
   )
@@ -302,7 +302,7 @@ template "#{onms_home}/etc/modemConfig.properties" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     modem: node['opennms']['modem']['model'],
     custom_modem: node['opennms']['custom_modem']
@@ -316,7 +316,7 @@ template "#{onms_home}/etc/reportd-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     storage_location: node['opennms']['reportd']['storage_location'],
     persist_reports: node['opennms']['reportd']['persist_reports']
@@ -342,7 +342,7 @@ template "#{onms_home}/etc/rtc-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     updaters: node['opennms']['rtc']['updaters'],
     senders: node['opennms']['rtc']['senders'],
@@ -387,7 +387,7 @@ template "#{onms_home}/etc/snmp-interface-poller-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     threads: node['opennms']['snmp_iface_poller']['threads'],
     service: node['opennms']['snmp_iface_poller']['service'],
@@ -405,7 +405,7 @@ template "#{onms_home}/etc/syslog-northbounder-configuration.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     use_defaults: node['opennms']['syslog_north']['use_defaults'],
     enabled: node['opennms']['syslog_north']['enabled'],
@@ -443,7 +443,7 @@ template "#{onms_home}/etc/vmware-cim-datacollection-config.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     rrd_repository: node['opennms']['vmware_cim']['rrd_repository'],
     default_esx_hostsystem: node['opennms']['vmware_cim']['default_esx_hostsystem']
@@ -457,7 +457,7 @@ template "#{onms_home}/etc/vmware-datacollection-config.xml" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     rrd_repository: node['opennms']['vmware']['rrd_repository'],
     default_hostsystem3: node['opennms']['vmware']['default_hostsystem3'],
@@ -476,7 +476,7 @@ template "#{onms_home}/etc/xmpp-configuration.properties" do
   mode '0664'
   owner node['opennms']['username']
   group node['opennms']['groupname']
-  notifies :restart, 'service[opennms]'
+  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
   variables(
     server: node['opennms']['xmpp']['server'],
     service_name: node['opennms']['xmpp']['service_name'],

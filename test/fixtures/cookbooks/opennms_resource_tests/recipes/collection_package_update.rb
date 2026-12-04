@@ -11,5 +11,4 @@ opennms_collection_package 'foo' do
   if_alias_domain 'foobar.com'
   # collectd requires a restart for changes to take effect
   outage_calendars ['ignore localhost on foobar']
-  notifies :restart, 'service[opennms]', :delayed
 end
