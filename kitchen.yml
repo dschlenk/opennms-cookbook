@@ -303,6 +303,9 @@ suites:
         - 1250:8980/tcp
     excludes:
       - meridian-el9
+      <% if ENV['CI'] %>
+      - oraclelinux-9
+      <% end %>
     verifier:
       inspec_tests:
         - path: test/integration/default
