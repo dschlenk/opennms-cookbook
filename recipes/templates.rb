@@ -284,22 +284,6 @@ template "#{onms_home}/etc/jcifs.properties" do
   action node['opennms']['templates'] ? :create : :nothing
 end
 
-<<<<<<< HEAD
-=======
-template "#{onms_home}/etc/microblog-configuration.xml" do
-  cookbook node['opennms']['microblog']['cookbook']
-  source 'microblog-configuration.xml.erb'
-  mode '0664'
-  owner node['opennms']['username']
-  group node['opennms']['groupname']
-  notifies :run, 'ruby_block[MARK_OPENNMS_RESTART]', :immediately if opennms_running?
-  variables(
-    default_profile: node['opennms']['microblog']['default_profile']
-  )
-  action node['opennms']['templates'] ? :create : :nothing
-end
-
->>>>>>> support/34-meridian-2025
 template "#{onms_home}/etc/modemConfig.properties" do
   cookbook node['opennms']['modem']['cookbook']
   source 'modemConfig.properties.erb'
