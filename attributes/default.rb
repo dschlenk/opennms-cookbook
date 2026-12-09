@@ -32,7 +32,7 @@ default['opennms']['yum_gpg_keys'] = [
 default['opennms']['start_opts'] = ''
 # set to '' if you want to re-enable OOTB behavior (but you should not do this if using any of the opennms resources)
 default['opennms']['timeout_start_sec'] = '10min'
-default['opennms']['version'] = '36.0.5-1'
+default['opennms']['version'] = '36.0.6-1'
 default['java']['version'] = '21'
 default['opennms']['package'] = 'opennms'
 default['opennms']['jre_path'] = nil

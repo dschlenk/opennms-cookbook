@@ -18,7 +18,7 @@ Chef cookbook for OpenNMS Horizon 36 on EL9 (RHEL/Rocky/Oracle). Cinc/Chef >=18.
   - `opennms::rrdtool` switches timeseries to RRDTool
   - `opennms::kafka_producer` enables Kafka producer
 - Attributes in `attributes/default.rb`. Key defaults:
-  - `node['opennms']['version'] = '36.0.5-1'`
+  - `node['opennms']['version'] = '36.0.6-1'`
   - `node['opennms']['conf']['env']['START_TIMEOUT'] = 30` (kitchen overrides to 60)
   - `node['opennms']['upgrade'] = false`
   - `node['opennms']['templates'] = true`

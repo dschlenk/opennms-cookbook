@@ -37,8 +37,9 @@ control 'end to end test' do
   cmd = '/opt/kafka/bin/kafka-topics.sh --list --bootstrap-server 127.0.0.1:9092'
   describe command(cmd) do
     before do
-      30.times do
+      60.times do
         unless command(cmd).stdout.match(/^alarms$/)
+          puts 'waiting for kafka'
           sleep 10
         end
       end

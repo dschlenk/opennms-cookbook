@@ -16,8 +16,12 @@ class ServiceDetector < Inspec.resource(1)
   '
 
   def initialize(name, foreign_source)
-    doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/foreignSources/#{URI.encode_uri_component(foreign_source)}/detectors/#{URI.encode_uri_component(name)}", auth: { user: 'admin', pass: 'admin' }).body)
     @exists = true
+    begin
+      doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/foreignSources/#{URI.encode_uri_component(foreign_source)}/detectors/#{URI.encode_uri_component(name)}", auth: { user: 'admin', pass: 'admin' }).body)
+    rescue
+      @exists = false
+    end
     @params = {}
     @params[:class_name] = doc.elements['/detector'].attributes['class'].to_s
     @params[:parameters] = {}
