@@ -96,7 +96,7 @@ end
 node.run_state['opennms_restart'] = false
 ruby_block 'MARK_OPENNMS_RESTART' do
   block do
-    Chef::Log.info('Marking OpenNMS service for restart')
+    Chef::Log.debug('Marking OpenNMS service for restart')
     Chef.run_context.node.run_state['opennms_restart'] = true
   end
   action :nothing
@@ -111,7 +111,7 @@ ruby_block 'DELAYED_OPENNMS_RESTART' do
     node.run_state['opennms_restart']
   end
   block do
-    Chef::Log.info "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
+    Chef::Log.debug "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
   end
 end
 

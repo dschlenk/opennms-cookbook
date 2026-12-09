@@ -130,7 +130,6 @@ module Opennms
           end
 
           def upload_eventconf(body, boundary, source_name)
-            Chef::Log.info("about to upload #{source_name} with body #{body}")
             response = RestClient::Request.execute(
               method: :post,
               url: "#{restv2url}/eventconf/upload",
@@ -142,7 +141,6 @@ module Opennms
                 accept: :json,
               })
             raise "Unable to update content via API for eventconf source #{source_name}. Is OpenNMS running?" unless [200, 204].include?(response.code)
-            Chef::Log.info("response body from upload: #{response.body}")
           end
 
           private
@@ -689,7 +687,6 @@ module Opennms
           def add(entry, position)
             @entries.insert(0, entry) if position == 'top'
             @entries.push(entry) if position == 'bottom'
-            Chef::Log.info("entries in eventconf file after add operation with position #{position}: #{@entries}")
           end
 
           def remove(entry)
