@@ -30,11 +30,20 @@ end
 
 control 'end to end test' do
   # compel an event on a node to cause the nodes topic to get published to
-  describe command('sleep 30 && /opt/opennms/bin/send-event.pl --nodeid 1 --interface 127.0.0.1  uei.opennms.org/test') do
+  describe command('/opt/opennms/bin/send-event.pl --nodeid 1 --interface 127.0.0.1  uei.opennms.org/test') do
     its('exit_status') { should eq  0 }
   end
 
-  describe command('sleep 120 && /opt/kafka/bin/kafka-topics.sh --list --bootstrap-server 127.0.0.1:9092') do
+  cmd = '/opt/kafka/bin/kafka-topics.sh --list --bootstrap-server 127.0.0.1:9092'
+  describe command(cmd) do
+    before do
+      30.times do
+        unless command(cmd).stdout.match(/^alarms$/)
+          sleep 10
+        end
+      end
+    end
+
     its('stdout') { should match(/^alarms$/) }
     its('stdout') { should match(/^events$/) }
     its('stdout') { should match(/^nodes$/) }

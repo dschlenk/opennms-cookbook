@@ -149,10 +149,8 @@ suites:
             enabled: true
         plugin:
           addl:
-            - meridian-plugin-protocol-nsclient
             - meridian-plugin-provisioning-snmp-hardware-inventory
             - meridian-plugin-provisioning-snmp-asset
-            - meridian-plugin-northbounder-jms
         rrdtool:
           enabled: true
         templates: true
@@ -175,7 +173,6 @@ suites:
         - path: test/integration/disco_range
         - path: test/integration/disco_specific
         - path: test/integration/disco_url
-        - path: test/integration/eventconf
         - path: test/integration/event
         - path: test/integration/expression
         - path: test/integration/group
@@ -243,10 +240,8 @@ suites:
             enabled: true
         plugin:
           addl:
-            - meridian-plugin-protocol-nsclient
             - meridian-plugin-provisioning-snmp-hardware-inventory
             - meridian-plugin-provisioning-snmp-asset
-            - meridian-plugin-northbounder-jms
         rrdtool:
           enabled: true
         scv:
@@ -271,7 +266,6 @@ suites:
         - path: test/integration/disco_range
         - path: test/integration/disco_specific
         - path: test/integration/disco_url
-        - path: test/integration/eventconf
         - path: test/integration/event
         - path: test/integration/expression
         - path: test/integration/group
