@@ -34,6 +34,18 @@ When `position` is `top` or `override`, the source has the highest priority.
 
 The `variables` property is passed to the derived `template` resource when `source_type` is `template`.
 
+## Vendor Event Sources (Horizon 35+)
+
+Starting in OpenNMS Horizon 35, event configurations are stored in the database and vendor MIB event files are no longer pre-loaded by default. The pristine vendor XML files remain available on disk in `$OPENNMS_HOME/etc/examples/events/`.
+
+If you use `opennms_event` to modify events from previously built-in vendor sources (such as `events/Cisco.events.xml`), include the optional `opennms::import_vendor_events` recipe in your run list before declaring those `opennms_event` resources:
+
+* `node['opennms']['vendor_events']['source_dir']` - Directory containing the example vendor XML files (defaults to `'/opt/opennms/etc/examples/events'`).
+* `node['opennms']['vendor_events']['files']` - Array of filenames to import (for example, `['Cisco.events.xml']`), or `:all` to import every file listed in `node['opennms']['vendor_event_files']`. Defaults to `[]`.
+* `node['opennms']['vendor_events']['position']` - Relative source priority (`override`, `top`, or `bottom`). Defaults to `'bottom'`.
+
 ## Examples
 
-See [eventconf.rb](../test/fixtures/cookbooks/opennms_resource_tests/recipes/eventconf.rb)
+* [eventconf.rb](../test/fixtures/cookbooks/opennms_resource_tests/recipes/eventconf.rb)
+* [import_vendor_events.rb](../test/fixtures/cookbooks/opennms_resource_tests/recipes/import_vendor_events.rb)
+

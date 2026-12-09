@@ -500,6 +500,18 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/eventconf
+  - name: import_vendor_events
+    excludes:
+      - oraclelinux-9
+      - oraclelinux-10
+      - preinstalled-34-oraclelinux-9
+      - preinstalled-oraclelinux-9
+    provisioner:
+      policyfile: policyfiles/import_vendor_events.rb
+    verifier:
+      inspec_tests:
+        - path: test/integration/default
+        - path: test/integration/import_vendor_events
   - name: event
     excludes:
       - oraclelinux-9

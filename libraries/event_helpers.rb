@@ -153,7 +153,7 @@ module Opennms
               user: 'admin',
               password: admin_secret_from_vault('password'),
               payload: body,
-              timeout: 60,
+              timeout: 300,
               open_timeout: 10,
               headers: {
                 content_type: "multipart/form-data; boundary=#{boundary}",
