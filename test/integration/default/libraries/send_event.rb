@@ -17,7 +17,7 @@ class SendEvent < Inspec.resource(1)
   '
 
   def initialize(uei)
-    doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/events?eventUei=#{uei}&orderBy=id&order=desc&limit=1", auth: { user: 'admin', pass: 'admin' }).body)
+    doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/events?eventUei=#{URI.encode_uri_component(uei)}&orderBy=id&order=desc&limit=1", auth: { user: 'admin', pass: 'admin' }).body)
     s_el = doc.elements['/events/event']
     @exists = !s_el.nil?
     if @exists

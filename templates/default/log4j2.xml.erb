@@ -107,7 +107,7 @@
     <Console name="ConsoleJson" target="SYSTEM_OUT" follow="true">
       <JsonLayout complete="false" compact="true" eventEol="true" properties="true" stacktraceAsString="true">
         <KeyValuePair key="component" value="${env:OPENNMS_LOG_COMPONENT:-core}"/>
-        <KeyValuePair key="distribution" value="${env:OPENNMS_LOG_DISTRIBUTION:-<%= node['opennms']['package'] %>}"/>
+        <KeyValuePair key="distribution" value="${env:OPENNMS_LOG_DISTRIBUTION:-<%= node['opennms']['package'].eql?('opennms') ? 'horizon' : node['opennms']['package'] %>}"/>
         <KeyValuePair key="environment" value="${env:OPENNMS_ENVIRONMENT:-unspecified}"/>
         <KeyValuePair key="instance" value="${env:OPENNMS_INSTANCE_ID:-OpenNMS}"/>
         <KeyValuePair key="hostname" value="${env:HOSTNAME:-localhost}"/>
@@ -187,10 +187,6 @@
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="${console.daemon.output}"/>
     </logger>
-    <logger name="org.asteriskjava" additivity="false" level="WARN">
-      <appender-ref ref="RoutingAppender"/>
-      <appender-ref ref="${console.daemon.output}"/>
-    </logger>
     <logger name="org.eclipse.jetty.webapp" additivity="false" level="INFO">
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="${console.daemon.output}"/>
@@ -263,6 +259,10 @@
       <appender-ref ref="RoutingAppender"/>
       <appender-ref ref="${console.daemon.output}"/>
     </logger>
+    <logger name="org.snmp4j.security.UsmUserTable" additivity="false" level="INFO">
+      <appender-ref ref="RoutingAppender"/>
+      <appender-ref ref="${console.daemon.output}"/>
+    </logger>
 
 <% if node['opennms']['package'].eql?('meridian') -%> 
 
@@ -299,7 +299,6 @@
         <KeyValuePair key="ackd"                 value="<%=@log[:ackd]%>" />
         <KeyValuePair key="actiond"              value="<%=@log[:actiond]%>" />
         <KeyValuePair key="alarmd"               value="<%=@log[:alarmd]%>" />
-        <KeyValuePair key="asterisk-gateway"     value="<%=@log[:asterisk_gateway]%>" />
         <KeyValuePair key="archiver"             value="<%=@log[:archiver]%>" />
         <KeyValuePair key="bsmd"                 value="<%=@log[:bsmd]%>" />
         <KeyValuePair key="collectd"             value="<%=@log[:collectd]%>" />

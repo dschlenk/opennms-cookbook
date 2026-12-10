@@ -1,5 +1,5 @@
-node.override['opennms']['repos']['vault'] = ['34.1.0']
-node.override['opennms']['version'] = '34.1.0-1'
+node.override['opennms']['repos']['vault'] = ['35.0.5']
+node.override['opennms']['version'] = '35.0.5-1'
 node.override['opennms']['stable'] = false
 begin
   include_recipe 'opennms::default'

@@ -21,7 +21,7 @@
 if !node['opennms']['upgrade'] && upgrade.upgrade?
   Chef::Log.warn('The current version does not match the configured version, but upgrades are disabled.')
   return
-elsif node['opennms']['version'].to_i != 35
+elsif (node['opennms']['package'].eql?('opennms') && node['opennms']['version'].to_i != 36) || (node['opennms']['package'].eql?('meridian') && node['opennms']['version'].to_i != 2026)
   Chef::Log.warn("OpenNMS#{node['opennms']['package'].eql?('meridian') ? ' Meridian' : ''} version #{node['opennms']['version']} is not supported by this version of the opennms cookbook.")
   raise Chef::Exceptions::ValidationFailed, "OpenNMS#{node['opennms']['package'].eql?('meridian') ? ' Meridian' : ''} version #{node['opennms']['version']} is not supported by this version of the opennms cookbook."
 end
@@ -96,7 +96,7 @@ end
 node.run_state['opennms_restart'] = false
 ruby_block 'MARK_OPENNMS_RESTART' do
   block do
-    Chef::Log.info('Marking OpenNMS service for restart')
+    Chef::Log.debug('Marking OpenNMS service for restart')
     Chef.run_context.node.run_state['opennms_restart'] = true
   end
   action :nothing
@@ -111,7 +111,7 @@ ruby_block 'DELAYED_OPENNMS_RESTART' do
     node.run_state['opennms_restart']
   end
   block do
-    Chef::Log.info "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
+    Chef::Log.debug "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
   end
 end
 

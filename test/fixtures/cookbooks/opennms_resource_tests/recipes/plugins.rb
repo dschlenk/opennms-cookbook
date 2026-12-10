@@ -1,1 +1,1 @@
-node.default['opennms']['plugin']['addl'] = %W(#{node['opennms']['package']}-plugin-provisioning-snmp-asset #{node['opennms']['package']}-plugin-provisioning-snmp-hardware-inventory #{node['opennms']['package']}-plugin-northbounder-jms #{node['opennms']['package']}-plugin-provisioning-wsman-asset)
+node.default['opennms']['plugin']['addl'] = %W(#{node['opennms']['package']}-plugin-provisioning-snmp-asset #{node['opennms']['package']}-plugin-provisioning-snmp-hardware-inventory #{node['opennms']['package']}-plugin-provisioning-wsman-asset)

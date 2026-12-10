@@ -16,7 +16,7 @@ class Import < Inspec.resource(1)
   '
 
   def initialize(name, foreign_source)
-    doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/requisitions/#{name}", auth: { user: 'admin', pass: 'admin' }).body)
+    doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/requisitions/#{URI.encode_uri_component(name)}", auth: { user: 'admin', pass: 'admin' }).body)
     i_el = doc.elements["/model-import[@foreign-source = '#{foreign_source}']"]
     @exists = !i_el.nil?
   end

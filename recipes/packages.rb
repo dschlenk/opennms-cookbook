@@ -52,6 +52,7 @@ end
 dnf_package onms_packages.map { |p| p.gsub(node['opennms']['package'], 'opennms') } do
   action [:unlock, :remove]
   not_if { node['opennms']['package'].eql?('opennms') }
+  only_if { upgrade.replace? }
 end
 
 dnf_package onms_packages do

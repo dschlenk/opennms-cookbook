@@ -36,14 +36,37 @@ verifier:
   name: inspec
 
 platforms:
-  - name: preinstalled-34-oraclelinux-9
-    driver:
-      image: c1og/opennms-34-oraclelinux-9
-      pid_one_command: /usr/lib/systemd/systemd
-  - name: preinstalled-oraclelinux-9
+  - name: preinstalled-35-oraclelinux-9
     driver:
       image: c1og/opennms-35-oraclelinux-9
       pid_one_command: /usr/lib/systemd/systemd
+  - name: preinstalled-oraclelinux-9
+    driver:
+      image: c1og/opennms-36-oraclelinux-9
+      pid_one_command: /usr/lib/systemd/systemd
+  - name: meridian-el10
+    driver:
+      image: dokken/oraclelinux-10
+      pid_one_command: /usr/lib/systemd/systemd
+    lifecycle:
+      pre_converge:
+        - remote: |
+            bash -c 'declare i=0;
+              declare wait=5;
+              declare timeout=300;
+              if ! rpm -q libxcrypt-compat hostname; then
+                while true; do
+                  dnf -y install libxcrypt-compat hostname && break;
+                  if [ ${i} -ge ${timeout} ]; then
+                    echo "Timed out after ${i}s waiting for dnf to complete";
+                    exit 1;
+                  fi;
+                  echo "Waited ${i}/${timeout}s for dnf to complete, retrying in ${wait} seconds"
+                  sleep ${wait};
+                  let i+=${wait};
+                done;
+              fi;
+            '
   - name: oraclelinux-9
     driver:
       image: dokken/oraclelinux-9
@@ -69,7 +92,7 @@ platforms:
             '
   - name: preinstalled-oraclelinux-10
     driver:
-      image: c1og/opennms-35-oraclelinux-10
+      image: c1og/opennms-36-oraclelinux-10
       pid_one_command: /usr/lib/systemd/systemd
   - name: oraclelinux-10
     driver:
@@ -95,6 +118,190 @@ platforms:
               fi;
             '
 suites:
+  - name: meridian-upgrade
+    excludes:
+      - oraclelinux-9
+      - oraclelinux-10
+      - preinstalled-oraclelinux-9
+      - preinstalled-oraclelinux-10
+      - meridian-el10
+      <% if ENV['CI'] %>
+      - preinstalled-35-oraclelinux-9
+      <% end %>
+    provisioner:
+      policyfile: policyfiles/meridian.rb
+    attributes:
+      kafka:
+        broker:
+          zookeeper.connect: localhost:2181
+          hostname: 127.0.0.1
+        init_style: systemd
+        version: 3.9.1
+        checksum: ''
+        sha512_checksum: 1ea204ba73411737a275429ca976d440f007ff0957b90b19be41dc5a4bae52617267769be9f0b5791714d0b3c4c760605bd426faea39edd90763585523fa2cfe
+        scala_version: 2.13
+        jvm_performance_opts: ''
+        gc_log_opts: ''
+        automatic_start: true
+      opennms:
+        kafka:
+          producer:
+            enabled: true
+        plugin:
+          addl:
+            - meridian-plugin-provisioning-snmp-hardware-inventory
+            - meridian-plugin-provisioning-snmp-asset
+        rrdtool:
+          enabled: true
+        templates: true
+        users:
+          admin:
+            vault: meridian_credentials
+    verifier:
+      inspec_tests:
+        - path: test/integration/meridian
+        - path: test/integration/kafka
+        - path: test/integration/avail_category
+        - path: test/integration/avail_view_section
+        - path: test/integration/collection_graph_file
+        - path: test/integration/collection_graph
+        - path: test/integration/collection_package
+        - path: test/integration/collection_service
+        - path: test/integration/correlation
+        - path: test/integration/dashlet
+        - path: test/integration/destination_path
+        - path: test/integration/disco_range
+        - path: test/integration/disco_specific
+        - path: test/integration/disco_url
+        - path: test/integration/event
+        - path: test/integration/expression
+        - path: test/integration/group
+        - path: test/integration/jdbc_collection
+        - path: test/integration/jdbc_collection_service
+        - path: test/integration/jdbc_query
+        - path: test/integration/jms_nb_destination
+        - path: test/integration/jmx
+        - path: test/integration/notifd_autoack
+        - path: test/integration/notification_command
+        - path: test/integration/notification
+        - path: test/integration/poller
+        - path: test/integration/poll_outage
+        - path: test/integration/resource_type
+        - path: test/integration/response_graph
+        - path: test/integration/role
+        - path: test/integration/script
+        - path: test/integration/snmp_collection_group
+        - path: test/integration/snmp_collection_service
+        - path: test/integration/snmp_config_definition
+        - path: test/integration/snmp_config_profile
+        - path: test/integration/statsd
+        - path: test/integration/surveillance_view
+        - path: test/integration/syslog_file
+        - path: test/integration/system_def
+        - path: test/integration/threshd_package
+        - path: test/integration/threshold
+        - path: test/integration/translation_specs
+        - path: test/integration/wallboard
+        - path: test/integration/wsman_collection_service
+        - path: test/integration/wsman_group
+        - path: test/integration/wsman_system_definition
+        - path: test/integration/xml_collection
+        - path: test/integration/xml_collection_service
+        - path: test/integration/xml_group
+        - path: test/integration/xml_source
+  - name: meridian-2026
+    excludes:
+      <% if ENV['CI'] %>
+      - meridian-el10
+      <% end %>
+      - oraclelinux-9
+      - oraclelinux-10
+      - preinstalled-oraclelinux-9
+      - preinstalled-oraclelinux-10
+      - preinstalled-35-oraclelinux-9
+    provisioner:
+      policyfile: policyfiles/meridian.rb
+    attributes:
+      kafka:
+        broker:
+          zookeeper.connect: localhost:2181
+          hostname: 127.0.0.1
+        init_style: systemd
+        version: 3.9.1
+        checksum: ''
+        sha512_checksum: 1ea204ba73411737a275429ca976d440f007ff0957b90b19be41dc5a4bae52617267769be9f0b5791714d0b3c4c760605bd426faea39edd90763585523fa2cfe
+        scala_version: 2.13
+        jvm_performance_opts: ''
+        gc_log_opts: ''
+        automatic_start: true
+      opennms:
+        kafka:
+          producer:
+            enabled: true
+        plugin:
+          addl:
+            - meridian-plugin-provisioning-snmp-hardware-inventory
+            - meridian-plugin-provisioning-snmp-asset
+        rrdtool:
+          enabled: true
+        scv:
+          vault: creds
+        templates: true
+        users:
+          admin:
+            vault: meridian_credentials
+    verifier:
+      inspec_tests:
+        - path: test/integration/meridian
+        - path: test/integration/kafka
+        - path: test/integration/avail_category
+        - path: test/integration/avail_view_section
+        - path: test/integration/collection_graph_file
+        - path: test/integration/collection_graph
+        - path: test/integration/collection_package
+        - path: test/integration/collection_service
+        - path: test/integration/correlation
+        - path: test/integration/dashlet
+        - path: test/integration/destination_path
+        - path: test/integration/disco_range
+        - path: test/integration/disco_specific
+        - path: test/integration/disco_url
+        - path: test/integration/event
+        - path: test/integration/expression
+        - path: test/integration/group
+        - path: test/integration/jdbc_collection
+        - path: test/integration/jdbc_collection_service
+        - path: test/integration/jdbc_query
+        - path: test/integration/jms_nb_destination
+        - path: test/integration/jmx
+        - path: test/integration/notifd_autoack
+        - path: test/integration/notification_command
+        - path: test/integration/notification
+        - path: test/integration/poller
+        - path: test/integration/poll_outage
+        - path: test/integration/resource_type
+        - path: test/integration/response_graph
+        - path: test/integration/role
+        - path: test/integration/script
+        - path: test/integration/snmp_collection_group
+        - path: test/integration/snmp_collection_service
+        - path: test/integration/snmp_config_definition
+        - path: test/integration/snmp_config_profile
+        - path: test/integration/statsd
+        - path: test/integration/surveillance_view
+        - path: test/integration/syslog_file
+        - path: test/integration/system_def
+        - path: test/integration/threshd_package
+        - path: test/integration/threshold
+        - path: test/integration/translation_specs
+        - path: test/integration/wallboard
+        - path: test/integration/wsman_collection_service
+        - path: test/integration/wsman_group
+        - path: test/integration/wsman_system_definition
+        - path: test/integration/xml_collection
+        - path: test/integration/xml_collection_service
+        - path: test/integration/xml_group
+        - path: test/integration/xml_source
   - name: recommended
     lifecycle:
       pre_converge:
@@ -105,9 +312,10 @@ suites:
         - path: test/integration/recommended
         - path: test/integration/user
     excludes:
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
+      - meridian-el10
     attributes:
       opennms:
         rrdtool:
@@ -126,7 +334,11 @@ suites:
         - path: test/integration/default
         - path: test/integration/kafka
     excludes:
-      - preinstalled-34-oraclelinux-9
+      - meridian-el10
+      <% if ENV['CI'] %>
+      - oraclelinux-9
+      <% end %>
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
     attributes:
@@ -160,6 +372,7 @@ suites:
         - path: test/integration/default
         - path: test/integration/upgrade
     excludes:
+      - meridian-el10
       - oraclelinux-9
       - oraclelinux-10
       - preinstalled-oraclelinux-9
@@ -170,6 +383,7 @@ suites:
       - oraclelinux-10
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/no_upgrade.rb
     verifier:
@@ -180,28 +394,29 @@ suites:
         upgrade: false
   - name: default
     excludes:
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
+      - meridian-el10
   - name: plugins
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
+      - meridian-el10
     attributes:
       opennms:
         plugin:
           addl:
-            - opennms-plugin-protocol-nsclient
             - opennms-plugin-provisioning-snmp-hardware-inventory
             - opennms-plugin-provisioning-snmp-asset
-            - opennms-plugin-northbounder-jms
   - name: avail_category
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/avail_category.rb
     verifier:
@@ -212,8 +427,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/avail_view_section.rb
     verifier:
@@ -224,8 +440,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/avail_view_section_mod.rb
     verifier:
@@ -236,8 +453,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_graph.rb
     verifier:
@@ -248,8 +466,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_graph_file.rb
     verifier:
@@ -260,8 +479,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package.rb
     verifier:
@@ -272,8 +492,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_delete.rb
     verifier:
@@ -284,8 +505,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update.rb
     verifier:
@@ -296,8 +518,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_excludes.rb
     verifier:
@@ -308,8 +531,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_ifaliasdomain.rb
     verifier:
@@ -320,8 +544,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_includes.rb
     verifier:
@@ -332,8 +557,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_outage_calendars.rb
     verifier:
@@ -344,8 +570,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_sbifalias.rb
     verifier:
@@ -356,8 +583,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_specifics.rb
     verifier:
@@ -368,8 +596,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_package_update_urls.rb
     verifier:
@@ -380,8 +609,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/collection_service.rb
     verifier:
@@ -392,8 +622,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/correlation.rb
     verifier:
@@ -404,8 +635,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/correlation_edit.rb
     verifier:
@@ -416,8 +648,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/dashlet.rb
     verifier:
@@ -428,8 +661,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/dashlet_update.rb
     verifier:
@@ -440,8 +674,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/destination_path.rb
     verifier:
@@ -452,8 +687,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/disco_range.rb
     verifier:
@@ -464,8 +700,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/disco_specific.rb
     verifier:
@@ -476,8 +713,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/disco_url.rb
     verifier:
@@ -488,8 +726,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/eventconf.rb
     verifier:
@@ -500,8 +739,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event.rb
     verifier:
@@ -512,8 +752,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_add_parameters.rb
     verifier:
@@ -524,8 +765,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_change_parameters.rb
     verifier:
@@ -536,8 +778,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_descr.rb
     verifier:
@@ -548,8 +791,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_alarm_data.rb
     verifier:
@@ -560,8 +804,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_autoaction.rb
     verifier:
@@ -572,8 +817,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_forward.rb
     verifier:
@@ -584,8 +830,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_mouseovertext.rb
     verifier:
@@ -596,8 +843,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_operinstruct.rb
     verifier:
@@ -608,8 +856,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_script.rb
     verifier:
@@ -620,8 +869,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_tticket.rb
     verifier:
@@ -632,8 +882,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_edit_varbindsdecode.rb
     verifier:
@@ -644,8 +895,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_label.rb
     verifier:
@@ -656,8 +908,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_logmsg.rb
     verifier:
@@ -668,8 +921,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_logmsg_dest.rb
     verifier:
@@ -680,8 +934,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_logmsg_notify.rb
     verifier:
@@ -692,8 +947,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_noop.rb
     verifier:
@@ -704,8 +960,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_alarm_data.rb
     verifier:
@@ -716,8 +973,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_autoaction.rb
     verifier:
@@ -728,8 +986,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_forward.rb
     verifier:
@@ -740,8 +999,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_script.rb
     verifier:
@@ -752,8 +1012,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_tticket.rb
     verifier:
@@ -764,8 +1025,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_add_varbindsdecode.rb
     verifier:
@@ -776,8 +1038,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_alarm_data.rb
     verifier:
@@ -788,8 +1051,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_autoaction.rb
     verifier:
@@ -800,8 +1064,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_forward.rb
     verifier:
@@ -812,8 +1077,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_script.rb
     verifier:
@@ -824,8 +1090,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_tticket.rb
     verifier:
@@ -836,8 +1103,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_remove_varbindsdecode.rb
     verifier:
@@ -848,8 +1116,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/event_severity.rb
     verifier:
@@ -860,8 +1129,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression.rb
     verifier:
@@ -872,8 +1142,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_change_descr.rb
     verifier:
@@ -884,8 +1155,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_change_rearm.rb
     verifier:
@@ -896,8 +1168,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_change_relaxed.rb
     verifier:
@@ -908,8 +1181,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_change_trigger.rb
     verifier:
@@ -920,8 +1194,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_change_value.rb
     verifier:
@@ -932,8 +1207,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/expression_delete.rb
     verifier:
@@ -944,8 +1220,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/foreign_source.rb
     verifier:
@@ -956,8 +1233,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/group.rb
     verifier:
@@ -968,8 +1246,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/import.rb
     verifier:
@@ -980,8 +1259,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/import_node.rb
     verifier:
@@ -992,8 +1272,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/import_node_interface.rb
     verifier:
@@ -1004,8 +1285,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/import_node_interface_service.rb
     verifier:
@@ -1016,8 +1298,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection.rb
     verifier:
@@ -1028,8 +1311,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_edit.rb
     verifier:
@@ -1040,8 +1324,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_delete.rb
     verifier:
@@ -1052,8 +1337,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_query.rb
     verifier:
@@ -1064,8 +1350,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_query_edit.rb
     verifier:
@@ -1076,8 +1363,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_query_delete.rb
     verifier:
@@ -1088,8 +1376,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_service.rb
     verifier:
@@ -1100,8 +1389,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_edit.rb
     verifier:
@@ -1112,8 +1402,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_noop.rb
     verifier:
@@ -1124,8 +1415,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jdbc_collection_service_delete.rb
     verifier:
@@ -1136,8 +1428,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jms_nb_destination.rb
     verifier:
@@ -1148,8 +1441,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jms_nb_destination_delete.rb
     verifier:
@@ -1160,8 +1454,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/jmx.rb
     verifier:
@@ -1172,8 +1467,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/notifd_autoack.rb
     verifier:
@@ -1184,8 +1480,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/notification.rb
     verifier:
@@ -1196,8 +1493,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/notification_command.rb
     verifier:
@@ -1208,8 +1506,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/poller.rb
     verifier:
@@ -1220,8 +1519,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/poller_edit.rb
     verifier:
@@ -1232,8 +1532,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/poller_delete.rb
     verifier:
@@ -1244,8 +1545,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/poller_remove_parms.rb
     verifier:
@@ -1256,8 +1558,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/policy.rb
     verifier:
@@ -1268,8 +1571,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/resource_type.rb
     verifier:
@@ -1280,8 +1584,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/response_graph.rb
     verifier:
@@ -1292,8 +1597,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/role.rb
     verifier:
@@ -1304,8 +1610,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/scriptd.rb
     verifier:
@@ -1316,8 +1623,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/send_event.rb
     verifier:
@@ -1328,8 +1636,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/service_detector.rb
     verifier:
@@ -1340,8 +1649,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/service_detector_delete.rb
     verifier:
@@ -1352,8 +1662,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/service_detector_edit.rb
     verifier:
@@ -1364,8 +1675,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/service_detector_noop.rb
     verifier:
@@ -1376,8 +1688,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_collection.rb
     verifier:
@@ -1388,8 +1701,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_collection_group.rb
     verifier:
@@ -1400,8 +1714,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_collection_group_edit.rb
     verifier:
@@ -1412,8 +1727,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_collection_group_delete.rb
     verifier:
@@ -1424,8 +1740,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_collection_service.rb
     verifier:
@@ -1436,8 +1753,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_definition.rb
     verifier:
@@ -1448,8 +1766,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_definition_update.rb
     verifier:
@@ -1460,8 +1779,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_definition_delete.rb
     verifier:
@@ -1472,8 +1792,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_profile.rb
     verifier:
@@ -1484,8 +1805,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_profile_update.rb
     verifier:
@@ -1496,8 +1818,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/snmp_config_profile_delete.rb
     verifier:
@@ -1508,8 +1831,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/statsd.rb
     verifier:
@@ -1520,8 +1844,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/surveillance_view.rb
     verifier:
@@ -1532,8 +1857,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/surveillance_view_mod.rb
     verifier:
@@ -1544,8 +1870,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/syslog_file.rb
     verifier:
@@ -1556,8 +1883,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/system_def.rb
     verifier:
@@ -1568,8 +1896,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshd_package.rb
     verifier:
@@ -1580,8 +1909,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshd_service.rb
     verifier:
@@ -1592,8 +1922,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold.rb
     verifier:
@@ -1604,8 +1935,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_change_descr.rb
     verifier:
@@ -1616,8 +1948,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_change_dslabel.rb
     verifier:
@@ -1628,8 +1961,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_change_rearm.rb
     verifier:
@@ -1640,8 +1974,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_change_trigger.rb
     verifier:
@@ -1652,8 +1987,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_change_value.rb
     verifier:
@@ -1664,8 +2000,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_common.rb
     verifier:
@@ -1676,8 +2013,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/threshold_delete.rb
     verifier:
@@ -1688,8 +2026,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/translation_specs.rb
     verifier:
@@ -1700,8 +2039,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/trapd.rb
     verifier:
@@ -1712,8 +2052,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/user.rb
     verifier:
@@ -1724,8 +2065,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/user_mod.rb
     verifier:
@@ -1736,8 +2078,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wallboard.rb
     verifier:
@@ -1748,8 +2091,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wallboard_mod.rb
     verifier:
@@ -1760,8 +2104,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wsman_collection.rb
     verifier:
@@ -1772,8 +2117,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wsman_collection_service.rb
     verifier:
@@ -1784,8 +2130,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wsman_group.rb
     verifier:
@@ -1796,8 +2143,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/wsman_system_definition.rb
     verifier:
@@ -1808,8 +2156,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection.rb
     verifier:
@@ -1820,8 +2169,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_source.rb
     verifier:
@@ -1832,8 +2182,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_source_delete.rb
     verifier:
@@ -1844,8 +2195,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_group.rb
     verifier:
@@ -1856,8 +2208,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_group_delete.rb
     verifier:
@@ -1868,8 +2221,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service.rb
     verifier:
@@ -1880,8 +2234,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_interval.rb
     verifier:
@@ -1892,8 +2247,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_nothing.rb
     verifier:
@@ -1904,8 +2260,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_port.rb
     verifier:
@@ -1916,8 +2273,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_retrycount.rb
     verifier:
@@ -1928,8 +2286,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_status.rb
     verifier:
@@ -1940,8 +2299,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_threshold.rb
     verifier:
@@ -1952,8 +2312,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_timeout.rb
     verifier:
@@ -1964,8 +2325,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_change_userdefined.rb
     verifier:
@@ -1976,8 +2338,9 @@ suites:
     excludes:
       - oraclelinux-9
       - oraclelinux-10
-      - preinstalled-34-oraclelinux-9
+      - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/xml_collection_service_delete.rb
     verifier:

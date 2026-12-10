@@ -20,7 +20,7 @@ class OpennmsUser < Inspec.resource(1)
 
   def initialize(name, auth = 'admin:admin')
     begin
-      doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/users/#{name}", auth: { user: (auth.split(':')[0] || 'admin'), pass: auth.split(':')[1] || 'admin' }).body)
+      doc = REXML::Document.new(inspec.http("http://localhost:8980/opennms/rest/users/#{URI.encode_uri_component(name)}", auth: { user: (auth.split(':')[0] || 'admin'), pass: auth.split(':')[1] || 'admin' }).body)
       u_el = doc.elements['/user']
       @exists = !u_el.nil?
       return unless @exists

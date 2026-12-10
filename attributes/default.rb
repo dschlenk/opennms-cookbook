@@ -32,9 +32,9 @@ default['opennms']['yum_gpg_keys'] = [
 default['opennms']['start_opts'] = ''
 # set to '' if you want to re-enable OOTB behavior (but you should not do this if using any of the opennms resources)
 default['opennms']['timeout_start_sec'] = '10min'
-default['opennms']['version'] = '35.0.5-1'
+default['opennms']['version'] = '36.0.6-1'
+default['java']['version'] = '21'
 default['opennms']['package'] = 'opennms'
-default['java']['version'] = '17'
 default['opennms']['jre_path'] = nil
 default['opennms']['allow_downgrade'] = false
 default['opennms']['stable'] = true
@@ -54,7 +54,6 @@ default['opennms']['upgrade_dirs'] = [
 ]
 # populate this with the names of additional packages you want installed.
 # examples:
-# * opennms-plugin-northbounder-jms
 # * opennms-plugin-provisioning-snmp-asset
 # * opennms-plugin-provisioning-snmp-hardware-inventory
 # * opennms-plugin-provisioning-wsman-asset
@@ -157,16 +156,17 @@ default['opennms']['users']['admin']['vault_item'] = 'opennms_admin_password'
 
 # daemons
 default['opennms']['services']['snmp_poller']         = false
+default['opennms']['services']['snmppoller']          = node['opennms']['services']['snmp_poller']
 default['opennms']['services']['correlator']          = false
 default['opennms']['services']['syslogd']             = false
 default['opennms']['services']['telemetryd']          = true
 default['opennms']['services']['perspective_poller']  = true
+default['opennms']['services']['perspectivepoller']   = node['opennms']['services']['perspective_poller']
 default['opennms']['services']['bsmd']                = true
 default['opennms']['services']['ticketer']            = true
 default['opennms']['services']['discovery']           = true
 default['opennms']['services']['manager']             = true
 default['opennms']['services']['eventd']              = true
-default['opennms']['services']['alarmd']              = true
 default['opennms']['services']['alarmd']              = true
 default['opennms']['services']['queued']              = true
 default['opennms']['services']['actiond']             = true
@@ -175,15 +175,20 @@ default['opennms']['services']['scriptd']             = true
 default['opennms']['services']['rtcd']                = true
 default['opennms']['services']['pollerd']             = true
 default['opennms']['services']['enlinkd']             = true
+default['opennms']['services']['enhancedlinkd']       = node['opennms']['services']['enlinkd']
 default['opennms']['services']['collectd']            = true
 default['opennms']['services']['vacuumd']             = true
 default['opennms']['services']['translator']          = true
+default['opennms']['services']['eventtranslator']     = node['opennms']['services']['translator']
 default['opennms']['services']['passive_statusd']     = true
+default['opennms']['services']['passivestatusd']      = node['opennms']['services']['passive_statusd']
 default['opennms']['services']['statsd']              = true
 default['opennms']['services']['provisiond']          = true
 default['opennms']['services']['ackd']                = true
 default['opennms']['services']['jetty']               = true
+default['opennms']['services']['jettyserver']         = node['opennms']['services']['jetty']
 default['opennms']['services']['ksm']                 = true
+default['opennms']['services']['karafstartupmonitor'] = node['opennms']['services']['ksm']
 default['opennms']['services']['trapd']               = true
 
 # opennms.properties
@@ -473,7 +478,7 @@ default['opennms']['javamail_config']['default_read']['user']             = 'ope
 default['opennms']['javamail_config']['default_read']['password']         = 'opennms'
 default['opennms']['javamail_config']['default_send']['attempt_interval']   = 3000
 default['opennms']['javamail_config']['default_send']['use_authentication'] = false
-default['opennms']['javamail_config']['default_send']['use_jmta']           = true
+default['opennms']['javamail_config']['default_send']['use_jmta']           = false
 default['opennms']['javamail_config']['default_send']['debug']              = true
 default['opennms']['javamail_config']['default_send']['host']               = '127.0.0.1'
 default['opennms']['javamail_config']['default_send']['port']               = 25
