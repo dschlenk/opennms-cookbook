@@ -1,0 +1,7 @@
+# ensure opennms has started
+service 'opennms' do
+  action :start
+end
+%w(avail_category avail_view_section collection_graph_file collection_graph collection_package collection_service correlation dashlet destination_path disco_range disco_specific disco_url eventconf event expression foreign_source group import_node_interface_service jdbc_collection jdbc_collection_service jdbc_query jms_nb_destination jmx notifd_autoack notification_command notification plugins policy poller poll_outage resource_type response_graph role rt_params scriptd_engine scriptd_script service_detector snmp_collection_group snmp_collection snmp_collection_service snmp_config_definition snmp_config_profile statsd surveillance_view syslog_file system_def threshd_package threshold translation_specs user wallboard wsman_collection wsman_collection_service wsman_group wsman wsman_system_definition xml_collection xml_collection_service xml_group xml_source localhost).each do |r|
+  include_recipe "opennms_resource_tests::#{r}"
+end

@@ -48,4 +48,3 @@ If you use `opennms_event` to modify events from previously built-in vendor sour
 
 * [eventconf.rb](../test/fixtures/cookbooks/opennms_resource_tests/recipes/eventconf.rb)
 * [import_vendor_events.rb](../test/fixtures/cookbooks/opennms_resource_tests/recipes/import_vendor_events.rb)
-

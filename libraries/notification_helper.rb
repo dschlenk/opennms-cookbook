@@ -284,7 +284,7 @@ module Opennms
             command.each_element('argument') do |argument|
               arguments.push({ 'substitution' => xml_element_text(argument, 'substitution'),
                                'switch' => xml_element_text(argument, 'switch'),
-                               'streamed' => argument.attributes['streamed'] }.compact)
+                               'streamed' => argument.attributes['streamed'].eql?('true') }.compact)
             end
             @commands.push(Command.new(command_name: xml_element_text(command, 'name'),
                                        execute: xml_element_text(command, 'execute'),
@@ -459,7 +459,7 @@ module Opennms
 
         def read!(file = 'notifications.xml')
           xmldoc_from_file(file).each_element('/notifications/notification') do |n|
-            parameters = {} unless n.attributes['parameter'].nil?
+            parameters = {} unless n.elements['parameter'].nil?
             n.each_element('parameter') do |p|
               parameters[p.attributes['name']] = p.attributes['value']
             end

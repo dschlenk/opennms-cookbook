@@ -111,7 +111,7 @@ module Opennms
         end
 
         def find_rule(type:, ds_type:, filter_operator: nil, resource_filters: nil, ds_name: nil, expression: nil, triggered_uei: nil, rearmed_uei: nil)
-          raise Chef::Exceptions::Validation, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if ds_name.nil? && expression.nil?
+          raise Chef::Exceptions::ValidationFailed, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if ds_name.nil? && expression.nil?
           if ds_name.nil?
             expression = @expressions.select do |e|
               e.type.eql?(type) &&
@@ -143,7 +143,7 @@ module Opennms
 
         # def add_rule(type:, ds_type:, description:, value:, rearm:, trigger: 1, ds_label: nil, triggered_uei: nil, rearmed_uei: nil, relaxed: nil, filter_operator: nil, resource_filters: nil, ds_name: nil, expression: nil)
         def add_rule(**properties)
-          raise Chef::Exceptions::Validation, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if !properties[:ds_name] && !properties[:expression]
+          raise Chef::Exceptions::ValidationFailed, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if !properties[:ds_name] && !properties[:expression]
           if properties[:ds_name]
             @thresholds.push(Threshold.new(**properties))
           else
@@ -152,7 +152,7 @@ module Opennms
         end
 
         def delete_rule(type:, ds_type:, filter_operator: nil, resource_filters: nil, ds_name: nil, expression: nil, triggered_uei: nil, rearmed_uei: nil)
-          raise Chef::Exceptions::Validation, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if ds_name.nil? && expression.nil?
+          raise Chef::Exceptions::ValidationFailed, 'Either `ds_name` or `expression` properties must be present in a threshold rule' if ds_name.nil? && expression.nil?
           if !ds_name.nil?
             @thresholds.delete_if do |t|
               t.type.eql?(type) &&

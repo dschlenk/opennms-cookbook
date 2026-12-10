@@ -19,7 +19,7 @@
       </target>
   <% end unless path.targets.nil? -%>
   <% path.escalates.each do |t| -%>
-      <escalate<%= t.delay.nil? ? '' : " delay=#{t.delay.encode(:xml => :attr)}" %>>
+      <escalate delay=<%= t.delay.nil? ? '"0s"' : t.delay.encode(:xml => :attr) %>>
          <target<%= t.interval.nil? ? '' : " interval=#{t.interval.encode(:xml => :attr)}" %>>
  	    <name><%= t.name.encode(:xml => :text) %></name>
     <% unless t.auto_notify.nil? -%>

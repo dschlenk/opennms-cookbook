@@ -2,7 +2,6 @@
 opennms_poller_service 'ONMS' do
   class_name 'org.opennms.netmgt.poller.monitors.HttpMonitor'
   parameters 'url' => { 'value' => '/opennms/login.jsp' }, 'rrd-repository' => { 'value' => '/opt/opennms/share/rrd/response' }, 'rrd-base-name' => { 'value' => 'onms' }, 'ds-name' => { 'value' => 'onms' }, 'port' => { 'value' => '8980' }
-  notifies :restart, 'service[opennms]'
 end
 # opennms_foreign_source 'dry-source'
 # opennms_import 'dry-source' do

@@ -48,7 +48,7 @@ action :create do
     config = view_resource.variables[:config]
     view = config.views[new_resource.name]
     if view.nil?
-      raise Chef::Exceptions::Validation, 'At least one row and column are required when creating a new surveillance view' if new_resource.rows.nil? || new_resource.rows.empty? || new_resource.columns.nil? || new_resource.columns.empty?
+      raise Chef::Exceptions::ValidationFailed, 'At least one row and column are required when creating a new surveillance view' if new_resource.rows.nil? || new_resource.rows.empty? || new_resource.columns.nil? || new_resource.columns.empty?
       config.views[new_resource.name] = { 'name' => new_resource.name, 'rows' => new_resource.rows, 'columns' => new_resource.columns }
       config.views[new_resource.name]['refresh-seconds'] = new_resource.refresh_seconds unless new_resource.refresh_seconds.nil?
       config.default_view = new_resource.name if new_resource.default_view

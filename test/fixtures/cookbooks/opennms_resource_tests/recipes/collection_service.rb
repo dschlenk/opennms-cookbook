@@ -12,7 +12,6 @@ opennms_collection_service 'JSON' do
   port 1161
   parameters 'handler-class' => 'org.opennms.protocols.json.collector.DefaultJsonCollectionHandler'
   thresholding_enabled true
-  notifies :restart, 'service[opennms]', :delayed
 end
 
 # minimal that'll get you JSON
@@ -21,5 +20,4 @@ opennms_collection_service 'JSON-bar' do
   collection 'default'
   class_name 'org.opennms.protocols.xml.collector.XmlCollector'
   parameters 'handler-class' => 'org.opennms.protocols.json.collector.DefaultJsonCollectionHandler'
-  notifies :restart, 'service[opennms]', :delayed
 end
