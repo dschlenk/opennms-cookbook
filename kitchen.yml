@@ -36,6 +36,7 @@ verifier:
   name: inspec
 
 platforms:
+<<<<<<< HEAD
   - name: preinstalled-35-oraclelinux-9
     driver:
       image: c1og/opennms-35-oraclelinux-9
