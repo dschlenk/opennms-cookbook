@@ -6,7 +6,7 @@ Manages an event in an eventconf source. Utilizes the initialized accumulator pa
 
 * `:create` - Default. Adds or updates an `event` element to source with `source_name` in accordance with the properties of the resource. Creates the source if one does not yet exist.
 * `:create_if_missing` - Same as `:create` but only takes action if the event does not exist in the source
-* `:update` - Modify an existing event. Identity properties are required. Properties that are `nil` are not updated. Some properties support the use of `false` to indicate that they should be removed if present in the existing event definition.
+* `:update` - Modify an existing event. Identity properties are required. Properties that are `nil` are not updated. Some properties support the use of `false` to indicate that they should be removed if present in the existing event definition. Note: Starting in OpenNMS Horizon 35, stock vendor event files are no longer pre-loaded in the database by default; include `opennms::import_vendor_events` prior to updating events from previously built-in vendor sources (see [opennms\_eventconf](eventconf.md#vendor-event-sources-horizon-35)).
 * `:delete` - Removes the event matching `uei` and `mask` from the source with `source_name`.
 
 ## Properties
@@ -15,7 +15,7 @@ Manages an event in an eventconf source. Utilizes the initialized accumulator pa
 | -------------------- | ----- | ------------- | --------- |--------- | ---------------------------------------------------------------------------------- | --------------------------------- |
 | `uei`                |       | String        |     ✓     |          |                                                                                    | `name` is used if `nil`           |
 | `source_name`        |       | String        |     ✓     |    ✓     |                                                                                    |                                   |
-| `file`               |       | String        |           |       g   |                                                                                    | deprecated alias of `source_name` |
+| `file`               |       | String        |           |          |                                                                                    | deprecated alias of `source_name` |
 | `mask`               |       | Array, String |     ✓     |          | `*` or `!` when String                                                             | default `*`                       |
 | `priority`           |       | Integer       |           |          | non-negative Integer                                                               |                                   |
 | `event_label`        |       | String        |           |          |                                                                                    | must be present for new events    |

@@ -172,6 +172,7 @@ The recipes you may wish to include in your node list directly are:
 * `opennms::default` Installs and configures OpenNMS Horizon with the standard configuration modified with any node attribute values changed from their defaults. Set `node['opennms']['plugin']['addl']` to an array of strings representing the names of the packages of the plugins you'd like installed.
 * `opennms::rrdtool` Prior to v34 this recipe installed rrdtool and configured OpenNMS to use it instread of JRobin, with storeByGroup enabled. Since 34 makes rrdtool the default, this recipe merely turns on storeByGroup.
 * `opennms::postgres` Installs postgresql in a somewhat tuned manner (from PGDG). Uses the `postgresql_install` resource from the `postgresql` cookbook. Version selection and other behaviours can be changed with node attributes.
+* `opennms::import_vendor_events` Imports stock vendor event configuration files from `$OPENNMS_HOME/etc/examples/events/` into the OpenNMS database using `opennms_eventconf` (`:create_if_missing`). Starting in OpenNMS Horizon 35, vendor MIB event files are no longer pre-loaded by default; include this recipe prior to any `opennms_event` resources that modify previously built-in vendor events and populate `node['opennms']['vendor_events']['files']` with the desired filenames (or `:all` to import all `node['opennms']['vendor_event_files']`).
 
 A few other recipes exist that aren't listed here. They are included by others when needed and are unlikely to be interesting for individual use.
 

@@ -13,11 +13,10 @@ module Opennms
           end
 
           def is_positive_i?(s)
-            begin
-              Integer(s)
-            rescue
-              false
-            end
+            val = Integer(s)
+            val > 0
+          rescue ArgumentError, TypeError
+            false
           end
 
           def element_multiline_text(element, xpath)
@@ -52,6 +51,19 @@ module Opennms
             name = file.to_s
             name = name.sub(%r{^events/}, '')
             name.sub(/\.xml$/, '')
+          end
+
+          # Centralized RestClient timeout options so all API calls stay consistent
+          # and downstream users can override them in one place.
+          def rest_client_timeout_options(timeout: 30)
+            { timeout: timeout, open_timeout: 10 }
+          end
+
+          # Extracts scheme://host:port/opennms from restv2url, normalizing default
+          # ports (80/443) if omitted in the input string.
+          def opennms_base_url(restv2url)
+            uri = URI.parse(restv2url)
+            "#{uri.scheme}://#{uri.host}:#{uri.port}/opennms"
           end
 
           def new_definition(source_name, source_type, source, source_properties, variables)
@@ -106,21 +118,33 @@ module Opennms
           end
 
           def delete_source(source_name)
-            source = current_source(source_name)
             r = self
             with_run_context :root do
               declare_resource(:ruby_block, "DELETE #{source_name}") do
                 block do
+                  # Remove the local dual-write XML file if present
+                  onms_home = r.node['opennms']['conf']['home'] || '/opt/opennms'
+                  target_file_path = ::File.join(onms_home, 'etc_archive', 'events', "#{r.source_name_from_file(source_name)}.xml")
+                  ::File.delete(target_file_path) if ::File.exist?(target_file_path)
+
+                  source = r.send(:current_source, source_name)
+                  next if source.nil?
+
+                  base_url = r.opennms_base_url(r.restv2url)
+
                   response = RestClient::Request.execute(
                     method: :delete,
-                    url: "#{r.restv2url}/eventconf/sources",
+                    url: "#{base_url}/api/v2/eventconf/sources",
                     user: 'admin',
                     password: r.admin_secret_from_vault('password'),
                     payload: "{ \"sourceIds\": [ #{source['id']} ] }",
+                    **r.rest_client_timeout_options,
+
                     headers: {
                       content_type: :json,
                       accept: :json,
-                    })
+                    }
+                  )
                   raise "Unable to delete source #{source_name} with id #{source['id']} via API. Is OpenNMS running?" unless [200, 204].include?(response.code)
                 end
                 action :nothing
@@ -130,16 +154,23 @@ module Opennms
           end
 
           def upload_eventconf(body, boundary, source_name)
+            base_url = opennms_base_url(restv2url)
+
             response = RestClient::Request.execute(
               method: :post,
-              url: "#{restv2url}/eventconf/upload",
+              url: "#{base_url}/api/v2/eventconf/upload",
               user: 'admin',
               password: admin_secret_from_vault('password'),
               payload: body,
+              # Large eventconf uploads take longer than 30s to parse and persist into the
+              # OpenNMS database on initial converge; shorter timeouts fail mid-import
+              # and leave OpenNMS requiring a manual restart.
+              **rest_client_timeout_options(timeout: 300),
               headers: {
                 content_type: "multipart/form-data; boundary=#{boundary}",
                 accept: :json,
-              })
+              }
+            )
             raise "Unable to update content via API for eventconf source #{source_name}. Is OpenNMS running?" unless [200, 204].include?(response.code)
           end
 
@@ -167,23 +198,39 @@ module Opennms
             false
           end
 
+          # Retrieves a specific event configuration source from OpenNMS.
           def current_source(source_name)
-            sources = []
             offset = 0
-            limit = 20
-            total_records = 0
+            limit = 100
             source = nil
+            processed_records = 0
+
+            base_url = opennms_base_url(restv2url)
+            pass = admin_secret_from_vault('password')
+
             begin
-              while sources.empty? || sources.size < total_records
-                resp = RestClient.get("#{restv2url}/eventconf/filter/sources?filter=#{source_name}&sortBy=fileOrder&limit=#{limit}&offset=#{offset}", { 'Authorization' => "Basic #{Base64.strict_encode64("admin:#{admin_secret_from_vault('password')}")}" })
+              loop do
+                resp = RestClient::Request.execute(
+                  method: :get,
+                  url: "#{base_url}/api/v2/eventconf/filter/sources?sortBy=name&filter=#{source_name}&limit=#{limit}&offset=#{offset}",
+                  user: 'admin',
+                  password: pass,
+                  **rest_client_timeout_options
+                )
                 break if resp.code == 204
-                ro = JSON.parse(resp.body)
-                total_records = ro['totalRecords']
-                sources = ro['eventConfSourceList'].select { |s| s['name'] == source_name }
-                if sources&.one?
-                  source = sources.first
+                ro = JSON.parse(resp.body) || {}
+
+                page_items = ro['eventConfSourceList'] || []
+                break if page_items.empty?
+
+                match = page_items.find { |s| s['name'] == source_name }
+                if match
+                  source = match
                   break
                 end
+
+                processed_records += page_items.size
+                break if processed_records >= ro['totalRecords'].to_i
                 offset += limit
               end
             rescue => e
@@ -193,269 +240,197 @@ module Opennms
           end
 
           def eventconf_source_resource_create(source_name, position)
-            node.run_state['opennms']['eventconf_sources'] = {} if node.run_state['opennms']['eventconf_sources'].nil?
-            node.run_state['opennms']['eventconf_sources'][source_name] = current_source(source_name)
-            if node.run_state['opennms']['eventconf_sources'][source_name].nil?
-              require 'securerandom'
-              require 'rest-client'
-              boundary = "----RubyMultipart#{SecureRandom.hex(16)}"
-              body = ''
-              body << "--#{boundary}\r\n"
-              body << %(Content-Disposition: form-data; name="upload"; filename="#{source_name}.xml"\r\n)
-              body << "Content-Type: application/xml\r\n"
-              body << "\r\n"
-              body << '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
-              body << "\r\n"
-              if position == 'bottom'
-                body << "--#{boundary}\r\n"
-                body << %(Content-Disposition: form-data; name="upload"; filename=eventconf.xml\r\n)
-                body << "Content-Type: application/xml\r\n"
-                body << "\r\n"
-                body << "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\"><event-file>#{source_name.encode(xml: :text)}.xml</event-file></events>"
-                body << "\r\n"
+            # Initialize the global accumulator array
+            node.run_state['opennms_bulk_eventconf'] ||= []
+
+            # Instantly capture metadata for deferred processing at the end of the run
+            node.run_state['opennms_bulk_eventconf'] << {
+              name: source_name,
+              position: position,
+            }
+
+            node.run_state['opennms'] ||= {}
+            node.run_state['opennms']['eventconf_sources'] ||= {}
+            unless node.run_state['opennms']['eventconf_sources'].key?(source_name)
+              existing = current_source(source_name)
+              definition = '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
+              # ✅ FIXED
+              if existing
+                base_url = opennms_base_url(restv2url)
+
+                resp = RestClient::Request.execute(
+                  method: :get,
+                  url: "#{base_url}/api/v2/eventconf/sources/#{existing['id']}/events/download",
+                  user: 'admin',
+                  password: admin_secret_from_vault('password'),
+                  **rest_client_timeout_options
+                )
+                definition = resp.body if resp.code == 200 && !resp.body.to_s.strip.empty?
               end
-              body << "--#{boundary}--\r\n"
-              upload_eventconf(body, boundary, source_name)
-              node.run_state['opennms']['eventconf_sources'][source_name] = current_source(source_name)
+              node.run_state['opennms']['eventconf_sources'][source_name] = {
+                'definition' => definition,
+              }
             end
-            begin
-              response = RestClient::Request.execute(
-                method: :get,
-                url: "#{restv2url}/eventconf/sources/#{node.run_state['opennms']['eventconf_sources'][source_name]['id']}/events/download",
-                user: 'admin',
-                password: admin_secret_from_vault('password')
-              )
-              node.run_state['opennms']['eventconf_sources'][source_name]['definition'] = if response.code == 204
-                                                                                            '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
-                                                                                          else
-                                                                                            response.body
-                                                                                          end
-            rescue => e
-              # At least as of 36.0.4 if the source exists but has no events, you still get a 404.
-              # I think they did this to work around the fact that technically it's invalid to have an eventconf file without at least one event
-              if "#{e}" == '404 Not Found'
-                node.run_state['opennms']['eventconf_sources'][source_name]['definition'] = '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
-              else
-                raise "Unknown error retrieving source definition: #{e}"
-              end
-            end
+
             r = self
+            with_run_context :root do
+              unless find_resource(:ruby_block, 'EXECUTE BULK OPENNMS UPLOAD')
+                declare_resource(:ruby_block, 'EXECUTE BULK OPENNMS UPLOAD') do
+                  block do
+                    require 'securerandom'
+                    require 'rest-client'
+                    require 'uri'
+                    require 'fileutils'
+                    require 'base64'
+
+                    payload_batch = r.node.run_state['opennms_bulk_eventconf']
+
+                    if payload_batch && !payload_batch.empty?
+                      # Deduplicate batch by source name, preserving original resource order and first-seen position
+                      deduped_batch = []
+                      seen_names = {}
+                      payload_batch.each do |item|
+                        next if seen_names[item[:name]]
+                        seen_names[item[:name]] = true
+                        deduped_batch << item
+                      end
+
+                      Chef::Log.info("Executing optimized bulk processing for #{deduped_batch.length} items...")
+
+                      base_url = r.opennms_base_url(r.restv2url)
+                      all_sources_cache = {}
+                      offset = 0
+                      limit = 100
+                      processed_records = 0
+
+                      begin
+                        loop do
+                          resp = RestClient::Request.execute(
+                            method: :get,
+                            url: "#{base_url}/api/v2/eventconf/filter/sources?limit=#{limit}&offset=#{offset}",
+                            headers: { 'Authorization' => "Basic #{Base64.strict_encode64("admin:#{r.admin_secret_from_vault('password')}")}" },
+                            # Paginating through large eventconf source lists can exceed the 30s
+                            # default on busy or freshly started OpenNMS instances.
+                            **r.rest_client_timeout_options(timeout: 60)
+                          )
+                          break if resp.code == 204
+                          ro = JSON.parse(resp.body) || {}
+
+                          page_items = ro['eventConfSourceList'] || []
+                          break if page_items.empty?
+
+                          page_items.each { |s| all_sources_cache[s['name']] = s if s['name'] }
+
+                          processed_records += page_items.size
+                          break if processed_records >= ro['totalRecords'].to_i
+                          offset += limit
+                        end
+                      rescue StandardError => e
+                        raise "Unable to retrieve eventconf sources from API. Is OpenNMS running? Error: #{e}"
+                      end
+
+                      boundary = "----RubyMultipart#{SecureRandom.hex(16)}"
+                      body = ''
+                      local_definitions = {}
+                      bottom_event_files = []
+
+                      onms_home = r.node['opennms']['conf']['home'] || '/opt/opennms'
+                      events_dir = ::File.join(onms_home, 'etc_archive', 'events')
+
+                      unless ::File.directory?(events_dir)
+                        Chef::Log.info("Creating missing filesystem directory layout target container: #{events_dir}")
+                        ::FileUtils.mkdir_p(events_dir)
+                        ::FileUtils.chown(r.node['opennms']['username'], r.node['opennms']['groupname'], events_dir)
+                        ::FileUtils.chmod(0755, events_dir)
+                      end
+
+                      empty_skeleton = '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
+
+                      deduped_batch.each do |item|
+                        name = item[:name]
+                        source_object = all_sources_cache[name]
+                        state_definition = r.node.run_state.dig('opennms', 'eventconf_sources', name, 'definition')
+
+                        if state_definition && state_definition != empty_skeleton
+                          local_definitions[name] = state_definition
+                        elsif source_object.nil?
+                          local_definitions[name] = empty_skeleton
+                        else
+                          begin
+                            response = RestClient::Request.execute(
+                              method: :get,
+                              url: "#{base_url}/api/v2/eventconf/sources/#{source_object['id']}/events/download",
+                              user: 'admin',
+                              password: r.admin_secret_from_vault('password'),
+                              **r.rest_client_timeout_options
+                            )
+                            local_definitions[name] = response.code == 204 ? empty_skeleton : response.body
+                          rescue StandardError
+                            local_definitions[name] = empty_skeleton
+                          end
+                        end
+
+                        clean_filename = r.source_name_from_file(name)
+                        xml_payload = local_definitions[name].to_s.dup.force_encoding('UTF-8')
+                        xml_payload = xml_payload.encode('UTF-8', 'ISO-8859-1', invalid: :replace, undef: :replace) unless xml_payload.valid_encoding?
+                        local_definitions[name] = xml_payload
+
+                        body << "--#{boundary}\r\n"
+                        body << %(Content-Disposition: form-data; name="upload"; filename="#{clean_filename}.xml"\r\n)
+                        body << "Content-Type: application/xml\r\n"
+                        body << "\r\n"
+                        body << xml_payload
+                        body << "\r\n"
+
+                        if source_object.nil? && item[:position].to_s == 'bottom'
+                          bottom_event_files << "<event-file>#{clean_filename.encode(xml: :text)}.xml</event-file>"
+                        end
+                      end
+
+                      unless bottom_event_files.empty?
+                        body << "--#{boundary}\r\n"
+                        body << %(Content-Disposition: form-data; name="upload"; filename=eventconf.xml\r\n)
+                        body << "Content-Type: application/xml\r\n"
+                        body << "\r\n"
+                        body << "<events xmlns=\"http://xmlns.opennms.org/xsd/eventconf\">#{bottom_event_files.join}</events>"
+                        body << "\r\n"
+                      end
+
+                      body << "--#{boundary}--\r\n"
+
+                      # Upload to OpenNMS API first (raises if response is not 200/204)
+                      r.upload_eventconf(body, boundary, 'CONSOLIDATED_BATCH')
+
+                      # Only write local compliance files to disk after API upload succeeds
+                      local_definitions.each do |name, xml_content|
+                        clean_filename = r.source_name_from_file(name)
+                        target_file_path = ::File.join(events_dir, "#{clean_filename}.xml")
+
+                        begin
+                          Chef::Log.info("Writing dual compliance file to system directory path: #{target_file_path}")
+                          ::File.write(target_file_path, xml_content)
+                          ::FileUtils.chown(r.node['opennms']['username'], r.node['opennms']['groupname'], target_file_path)
+                          ::FileUtils.chmod(0664, target_file_path)
+                        rescue StandardError => e
+                          Chef::Log.error("Dual write mechanism failed to serialize file to filesystem path #{target_file_path}: #{e.message}")
+                        end
+                      end
+                    end
+                  end
+                  action :nothing
+                end
+              end
+            end
+
             with_run_context :root do
               declare_resource(:ruby_block, block_name(source_name)) do
                 block do
-                  require 'securerandom'
-                  require 'rest-client'
-                  boundary = "----RubyMultipart#{SecureRandom.hex(16)}"
-                  body = ''
-                  body << "--#{boundary}\r\n"
-                  body << %(Content-Disposition: form-data; name="upload"; filename="#{source_name}.xml"\r\n)
-                  body << "Content-Type: application/xml\r\n"
-                  body << "\r\n"
-                  body << node.run_state['opennms']['eventconf_sources'][source_name]['definition']
-                  body << "\r\n"
-                  body << "--#{boundary}--\r\n"
-                  r.upload_eventconf(body, boundary, source_name)
+                  # Intentionally left blank. Controlled via notifications.
                 end
-                action :nothing
-                delayed_action :nothing # set to :run in resource when create/update
+                action :run
+                notifies :run, 'ruby_block[EXECUTE BULK OPENNMS UPLOAD]', :delayed
               end
             end
-          end
-        end
-
-        module EventConfTemplate
-          def eventconf_resource_init
-            eventconf_resource_create unless eventconf_resource_exist?
-          end
-
-          def eventconf_resource
-            return unless eventconf_resource_exist?
-            find_resource!(:template, "#{node['opennms']['conf']['home']}/etc/eventconf.xml")
-          end
-
-          def ro_eventconf_resource_init
-            ro_eventconf_resource_create unless ro_eventconf_resource_exist?
-          end
-
-          def ro_eventconf_resource
-            return unless ro_eventconf_resource_exist?
-            find_resource!(:template, "RO #{node['opennms']['conf']['home']}/etc/eventconf.xml")
-          end
-
-          private
-
-          def eventconf_resource_exist?
-            !find_resource(:template, "#{node['opennms']['conf']['home']}/etc/eventconf.xml").nil?
-          rescue Chef::Exceptions::ResourceNotFound
-            false
-          end
-
-          def eventconf_resource_create
-            eventconf = Opennms::Cookbook::ConfigHelpers::Event::EventConf.new
-            eventconf.read!(node, "#{node['opennms']['conf']['home']}/etc/eventconf.xml") if ::File.exist?("#{node['opennms']['conf']['home']}/etc/eventconf.xml")
-            with_run_context :root do
-              declare_resource(:template, "#{node['opennms']['conf']['home']}/etc/eventconf.xml") do
-                source 'eventconf.xml.erb'
-                cookbook 'opennms'
-                owner node['opennms']['username']
-                group node['opennms']['groupname']
-                mode '0664'
-                variables(eventconf: eventconf,
-                          opennms_event_files: node['opennms']['opennms_event_files'],
-                          vendor_event_files: node['opennms']['vendor_event_files'],
-                          catch_all_event_file: node['opennms']['catch_all_event_file'],
-                          secure_fields: node['opennms']['secure_fields']
-                         )
-                action :nothing
-                delayed_action :create
-                notifies :run, 'opennms_send_event[restart_Eventd]'
-              end
-            end
-          end
-
-          def ro_eventconf_resource_exist?
-            !find_resource(:template, "RO #{node['opennms']['conf']['home']}/etc/eventconf.xml").nil?
-          rescue Chef::Exceptions::ResourceNotFound
-            false
-          end
-
-          def ro_eventconf_resource_create
-            eventconf = Opennms::Cookbook::ConfigHelpers::Event::EventConf.new
-            eventconf.read!(node, "#{node['opennms']['conf']['home']}/etc/eventconf.xml") if ::File.exist?("#{node['opennms']['conf']['home']}/etc/eventconf.xml")
-            with_run_context :root do
-              declare_resource(:template, "RO #{node['opennms']['conf']['home']}/etc/eventconf.xml") do
-                path "#{Chef::Config[:file_cache_path]}/eventconf.xml"
-                source 'eventconf.xml.erb'
-                cookbook 'opennms'
-                owner node['opennms']['username']
-                group node['opennms']['groupname']
-                mode '0664'
-                variables(eventconf: eventconf,
-                          opennms_event_files: node['opennms']['opennms_event_files'],
-                          vendor_event_files: node['opennms']['vendor_event_files'],
-                          catch_all_event_file: node['opennms']['catch_all_event_file'],
-                          secure_fields: node['opennms']['secure_fields']
-                         )
-                action :nothing
-                delayed_action :nothing
-              end
-            end
-          end
-        end
-
-        module EventTemplate
-          def eventfile_resource_init(file)
-            eventfile_resource_create(file) unless eventfile_resource_exist?(file)
-          end
-
-          def eventfile_resource(file)
-            return unless eventfile_resource_exist?(file)
-            find_resource!(:template, "#{node['opennms']['conf']['home']}/etc/#{file}")
-          end
-
-          def ro_eventfile_resource_init(file)
-            ro_eventfile_resource_create(file) unless ro_eventfile_resource_exist?(file)
-          end
-
-          def ro_eventfile_resource(file)
-            return unless ro_eventfile_resource_exist?(file)
-            find_resource!(:template, "RO #{node['opennms']['conf']['home']}/etc/#{file}")
-          end
-
-          private
-
-          def eventfile_resource_exist?(file)
-            !find_resource(:template, "#{node['opennms']['conf']['home']}/etc/#{file}").nil?
-          rescue Chef::Exceptions::ResourceNotFound
-            false
-          end
-
-          def eventfile_resource_create(file)
-            eventfile = Opennms::Cookbook::ConfigHelpers::Event::EventDefinitionFile.new
-            eventfile.read!("#{node['opennms']['conf']['home']}/etc/#{file}") if ::File.exist?("#{node['opennms']['conf']['home']}/etc/#{file}")
-            with_run_context :root do
-              declare_resource(:template, "#{node['opennms']['conf']['home']}/etc/#{file}") do
-                source 'eventdef.xml.erb'
-                cookbook 'opennms'
-                owner node['opennms']['username']
-                group node['opennms']['groupname']
-                mode '0664'
-                variables(eventfile: eventfile)
-                action :nothing
-                delayed_action :create
-                notifies :run, 'opennms_send_event[restart_Eventd]'
-                not_if do
-                  eventfile.entries.empty?
-                end
-              end
-            end
-          end
-
-          def ro_eventfile_resource_exist?(file)
-            !find_resource(:template, "RO #{node['opennms']['conf']['home']}/etc/#{file}").nil?
-          rescue Chef::Exceptions::ResourceNotFound
-            false
-          end
-
-          def ro_eventfile_resource_create(file)
-            eventfile = Opennms::Cookbook::ConfigHelpers::Event::EventDefinitionFile.new
-            eventfile.read!("#{node['opennms']['conf']['home']}/etc/#{file}") if ::File.exist?("#{node['opennms']['conf']['home']}/etc/#{file}")
-            with_run_context :root do
-              declare_resource(:template, "RO #{node['opennms']['conf']['home']}/etc/#{file}") do
-                path "#{Chef::Config[:file_cache_path]}/#{file}"
-                source 'eventdef.xml.erb'
-                cookbook 'opennms'
-                owner node['opennms']['username']
-                group node['opennms']['groupname']
-                mode '0664'
-                variables(eventfile: eventfile)
-                action :nothing
-                delayed_action :nothing
-                not_if do
-                  eventfile.entries.empty?
-                end
-              end
-            end
-          end
-        end
-
-        class EventConf
-          attr_reader :event_files
-
-          def initialize
-            @event_files = {}
-          end
-
-          def read!(node, file = 'eventconf.xml')
-            raise ArgumentError, "File #{file} does not exist" unless ::File.exist?(file)
-            f = ::File.new(file, 'r')
-            doc = REXML::Document.new f
-            f.close
-            position = 'override'
-            seen_vendor = []
-            seen_onms = []
-            doc.each_element('/events/event-file') do |ef|
-              event_file = ef.texts.collect(&:value).join('').strip[7..-1] if !ef.nil? && ef.respond_to?(:texts) && ef.texts.collect(&:value).join('').strip.length > 7
-              if node['opennms']['opennms_event_files'].include?(event_file)
-                seen_onms << event_file
-                next
-              end
-              position = 'top' if node['opennms']['opennms_event_files'] == seen_onms
-              if node['opennms']['vendor_event_files'].include?(event_file)
-                seen_vendor << event_file
-                next
-              end
-              position = 'bottom' if node['opennms']['vendor_event_files'] == seen_vendor
-              break if event_file == node['opennms']['catch_all_event_file']
-              @event_files[event_file] = { position: position }
-              # @event_files = {} if @event_files.nil?
-            end
-          end
-
-          def self.read(node, file = 'eventconf.xml')
-            eventconf = new
-            eventconf.read!(node, file)
-            eventconf
           end
         end
 
@@ -572,6 +547,10 @@ module Opennms
               lm.attributes['notify'] = e.logmsg_notify unless e.logmsg_notify.nil?
               lm.attributes['dest'] = e.logmsg_dest unless e.logmsg_dest.nil?
               lm.add_text(e.logmsg)
+              # Appending <severity> immediately after <logmsg> to maintain compliance
+              # with the strict structural order dictated by the OpenNMS eventconf.xsd.
+              severity_text = e.severity.nil? || e.severity.strip.empty? ? 'Normal' : e.severity
+              event.add_element('severity').add_text(severity_text)
               e.collection_group.each do |cgroup|
                 cg = event.add_element('collectionGroup')
                 cg.attributes['name'] = cgroup['name']
@@ -596,7 +575,6 @@ module Opennms
                   end unless c['param_values'].nil?
                 end unless cgroup['collections'].nil?
               end unless e.collection_group.nil?
-              event.add_element('severity').add_text(e.severity)
               event.add_element('operinstruct').add_text(e.operinstruct) unless e.operinstruct.nil?
               e.autoaction.each do |aa|
                 aaction = event.add_element('autoaction')

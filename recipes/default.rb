@@ -64,6 +64,11 @@ directory '/etc/systemd/system/opennms.service.d' do
   mode '755'
 end
 
+execute 'reload systemd' do
+  action :nothing
+  command '/usr/bin/systemctl daemon-reload'
+end
+
 start_timeout = node['opennms']['conf']['env']['START_TIMEOUT'].to_i * 10 + 30
 file '/etc/systemd/system/opennms.service.d/timeout.conf' do
   owner 'root'
@@ -113,11 +118,6 @@ ruby_block 'DELAYED_OPENNMS_RESTART' do
   block do
     Chef::Log.info "Sending double-delayed OpenNMS restart with opennms_restart ? #{node.run_state['opennms_restart']}"
   end
-end
-
-execute 'reload systemd' do
-  action :nothing
-  command '/usr/bin/systemctl daemon-reload'
 end
 
 include_recipe 'opennms::adminpw'
