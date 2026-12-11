@@ -174,7 +174,6 @@ module Opennms
             raise "Unable to update content via API for eventconf source #{source_name}. Is OpenNMS running?" unless [200, 204].include?(response.code)
           end
 
-
           private
 
           # node is a Nokogiri::XML node; useful for comparisons
@@ -216,7 +215,7 @@ module Opennms
                   url: "#{base_url}/api/v2/eventconf/filter/sources?sortBy=name&filter=#{source_name}&limit=#{limit}&offset=#{offset}",
                   user: 'admin',
                   password: pass,
-                  **rest_client_timeout_options,
+                  **rest_client_timeout_options
                 )
                 break if resp.code == 204
                 ro = JSON.parse(resp.body) || {}
@@ -264,8 +263,8 @@ module Opennms
                   url: "#{base_url}/api/v2/eventconf/sources/#{existing['id']}/events/download",
                   user: 'admin',
                   password: admin_secret_from_vault('password'),
-                  **rest_client_timeout_options,
-                  )
+                  **rest_client_timeout_options
+                )
                 definition = resp.body if resp.code == 200 && !resp.body.to_s.strip.empty?
               end
               node.run_state['opennms']['eventconf_sources'][source_name] = {
@@ -312,7 +311,7 @@ module Opennms
                             headers: { 'Authorization' => "Basic #{Base64.strict_encode64("admin:#{r.admin_secret_from_vault('password')}")}" },
                             # Paginating through large eventconf source lists can exceed the 30s
                             # default on busy or freshly started OpenNMS instances.
-                            **r.rest_client_timeout_options(timeout: 60),
+                            **r.rest_client_timeout_options(timeout: 60)
                           )
                           break if resp.code == 204
                           ro = JSON.parse(resp.body) || {}
@@ -329,7 +328,6 @@ module Opennms
                       rescue StandardError => e
                         raise "Unable to retrieve eventconf sources from API. Is OpenNMS running? Error: #{e}"
                       end
-
 
                       boundary = "----RubyMultipart#{SecureRandom.hex(16)}"
                       body = ''
@@ -364,8 +362,8 @@ module Opennms
                               url: "#{base_url}/api/v2/eventconf/sources/#{source_object['id']}/events/download",
                               user: 'admin',
                               password: r.admin_secret_from_vault('password'),
-                              **r.rest_client_timeout_options,
-                              )
+                              **r.rest_client_timeout_options
+                            )
                             local_definitions[name] = response.code == 204 ? empty_skeleton : response.body
                           rescue StandardError
                             local_definitions[name] = empty_skeleton
