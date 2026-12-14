@@ -59,13 +59,6 @@ module Opennms
             { timeout: timeout, open_timeout: 10 }
           end
 
-          # Extracts scheme://host:port/opennms from restv2url, normalizing default
-          # ports (80/443) if omitted in the input string.
-          def opennms_base_url(restv2url)
-            uri = URI.parse(restv2url)
-            "#{uri.scheme}://#{uri.host}:#{uri.port}/opennms"
-          end
-
           def new_definition(source_name, source_type, source, source_properties, variables)
             tempfile = "#{Chef::Config[:file_cache_path]}/#{source_name_from_file(source_name)}.xml"
             case source_type
@@ -130,16 +123,13 @@ module Opennms
                   source = r.send(:current_source, source_name)
                   next if source.nil?
 
-                  base_url = r.opennms_base_url(r.restv2url)
-
                   response = RestClient::Request.execute(
                     method: :delete,
-                    url: "#{base_url}/api/v2/eventconf/sources",
+                    url: "#{r.restv2url}/eventconf/sources",
                     user: 'admin',
                     password: r.admin_secret_from_vault('password'),
                     payload: "{ \"sourceIds\": [ #{source['id']} ] }",
                     **r.rest_client_timeout_options,
-
                     headers: {
                       content_type: :json,
                       accept: :json,
@@ -154,11 +144,9 @@ module Opennms
           end
 
           def upload_eventconf(body, boundary, source_name)
-            base_url = opennms_base_url(restv2url)
-
             response = RestClient::Request.execute(
               method: :post,
-              url: "#{base_url}/api/v2/eventconf/upload",
+              url: "#{restv2url}/eventconf/upload",
               user: 'admin',
               password: admin_secret_from_vault('password'),
               payload: body,
@@ -204,15 +192,13 @@ module Opennms
             limit = 100
             source = nil
             processed_records = 0
-
-            base_url = opennms_base_url(restv2url)
             pass = admin_secret_from_vault('password')
 
             begin
               loop do
                 resp = RestClient::Request.execute(
                   method: :get,
-                  url: "#{base_url}/api/v2/eventconf/filter/sources?sortBy=name&filter=#{source_name}&limit=#{limit}&offset=#{offset}",
+                  url: "#{restv2url}/eventconf/filter/sources?sortBy=name&filter=#{source_name}&limit=#{limit}&offset=#{offset}",
                   user: 'admin',
                   password: pass,
                   **rest_client_timeout_options
@@ -254,13 +240,10 @@ module Opennms
             unless node.run_state['opennms']['eventconf_sources'].key?(source_name)
               existing = current_source(source_name)
               definition = '<events xmlns="http://xmlns.opennms.org/xsd/eventconf"/>'
-              # ✅ FIXED
               if existing
-                base_url = opennms_base_url(restv2url)
-
                 resp = RestClient::Request.execute(
                   method: :get,
-                  url: "#{base_url}/api/v2/eventconf/sources/#{existing['id']}/events/download",
+                  url: "#{restv2url}/eventconf/sources/#{existing['id']}/events/download",
                   user: 'admin',
                   password: admin_secret_from_vault('password'),
                   **rest_client_timeout_options
@@ -296,8 +279,6 @@ module Opennms
                       end
 
                       Chef::Log.info("Executing optimized bulk processing for #{deduped_batch.length} items...")
-
-                      base_url = r.opennms_base_url(r.restv2url)
                       all_sources_cache = {}
                       offset = 0
                       limit = 100
@@ -307,7 +288,7 @@ module Opennms
                         loop do
                           resp = RestClient::Request.execute(
                             method: :get,
-                            url: "#{base_url}/api/v2/eventconf/filter/sources?limit=#{limit}&offset=#{offset}",
+                            url: "#{r.restv2url}/eventconf/filter/sources?limit=#{limit}&offset=#{offset}",
                             headers: { 'Authorization' => "Basic #{Base64.strict_encode64("admin:#{r.admin_secret_from_vault('password')}")}" },
                             # Paginating through large eventconf source lists can exceed the 30s
                             # default on busy or freshly started OpenNMS instances.
@@ -359,7 +340,7 @@ module Opennms
                           begin
                             response = RestClient::Request.execute(
                               method: :get,
-                              url: "#{base_url}/api/v2/eventconf/sources/#{source_object['id']}/events/download",
+                              url: "#{r.restv2url}/eventconf/sources/#{source_object['id']}/events/download",
                               user: 'admin',
                               password: r.admin_secret_from_vault('password'),
                               **r.rest_client_timeout_options

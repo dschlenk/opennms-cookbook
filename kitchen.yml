@@ -39,22 +39,11 @@ platforms:
   - name: preinstalled-34-oraclelinux-9
     driver:
       image: c1og/opennms-34-oraclelinux-9
-      # Required for systemd inside Docker on Oracle Linux 9 + cgroups v2
-      privileged: true
-      cgroupns_host: true
       pid_one_command: /usr/lib/systemd/systemd
-      volumes:
-        - /sys/fs/cgroup:/sys/fs/cgroup:rw
-
   - name: preinstalled-oraclelinux-9
     driver:
       image: c1og/opennms-35-oraclelinux-9
-      privileged: true
-      cgroupns_host: true
       pid_one_command: /usr/lib/systemd/systemd
-      volumes:
-        - /sys/fs/cgroup:/sys/fs/cgroup:rw
-
   - name: oraclelinux-9
     driver:
       image: dokken/oraclelinux-9
@@ -81,13 +70,10 @@ platforms:
   - name: preinstalled-oraclelinux-10
     driver:
       image: c1og/opennms-35-oraclelinux-10
-      privileged: true
       pid_one_command: /usr/lib/systemd/systemd
-
   - name: oraclelinux-10
     driver:
       image: dokken/oraclelinux-10
-      privileged: true
       pid_one_command: /usr/lib/systemd/systemd
     lifecycle:
       pre_converge:
