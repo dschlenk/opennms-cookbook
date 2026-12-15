@@ -1326,4 +1326,12 @@ default['opennms']['kafka']['producer_client'] = { 'bootstrap.servers' => '127.0
 #  This will create a file named `$OPENNMS_HOME/etc/featuresBoot.d/kafka_producer.boot` with contents `opennms-kafka-producer`.
 default['opennms']['features_boot']['files'] = {}
 default['opennms']['manage_hostname'] = true
+
+# Optional recipe `opennms::import_vendor_events` settings.
+# Set `files` to an array of vendor `.events.xml` filenames from `source_dir` (e.g. ['Cisco.events.xml'])
+# or set to `:all` to import every `.events.xml` file found in `source_dir`.
+default['opennms']['vendor_events']['source_dir'] = "#{onms_home}/etc/examples/events"
+default['opennms']['vendor_events']['files'] = []
+default['opennms']['vendor_events']['position'] = 'bottom'
+
 default['opennms']['service_actions'] = [:enable, :start]
