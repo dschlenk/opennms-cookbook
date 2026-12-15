@@ -96,7 +96,7 @@ platforms:
       pid_one_command: /usr/lib/systemd/systemd
   - name: oraclelinux-10
     driver:
-      image: 
+      image: dokken/oraclelinux-10
       pid_one_command: /usr/lib/systemd/systemd
     lifecycle:
       pre_converge:
@@ -104,7 +104,7 @@ platforms:
             bash -c 'declare i=0;
               declare wait=5;
               declare timeout=300;
-              if ! rpm -q libxcrypt-compat hostname; then
+              if ! rpm -q libxcrypt-compat hostname dmidecode iproute; then
                 while true; do
                   dnf -y install libxcrypt-compat hostname dmidecode iproute && break;
                   if [ ${i} -ge ${timeout} ]; then
@@ -366,6 +366,7 @@ suites:
           admin:
             vault: creds
         templates: true
+
   - name: upgrade
     verifier:
       inspec_tests:
@@ -377,6 +378,7 @@ suites:
       - oraclelinux-10
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
+
   - name: no_upgrade
     excludes:
       - oraclelinux-9
@@ -392,12 +394,14 @@ suites:
     attributes:
       opennms:
         upgrade: false
+
   - name: default
     excludes:
       - preinstalled-35-oraclelinux-9
       - preinstalled-oraclelinux-9
       - preinstalled-oraclelinux-10
       - meridian-el10
+
   - name: plugins
     excludes:
       - oraclelinux-9
@@ -410,6 +414,7 @@ suites:
           addl:
             - opennms-plugin-provisioning-snmp-hardware-inventory
             - opennms-plugin-provisioning-snmp-asset
+
   - name: avail_category
     excludes:
       - oraclelinux-9
@@ -423,6 +428,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_category
+
   - name: avail_view_section
     excludes:
       - oraclelinux-9
@@ -436,6 +442,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_view_section
+
   - name: avail_view_section_mod
     excludes:
       - oraclelinux-9
@@ -449,6 +456,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/avail_view_section_mod
+
   - name: collection_graph
     excludes:
       - oraclelinux-9
@@ -462,6 +470,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_graph
+
   - name: collection_graph_file
     excludes:
       - oraclelinux-9
@@ -475,6 +484,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_graph_file
+
   - name: collection_package
     excludes:
       - oraclelinux-9
@@ -488,6 +498,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package
+
   - name: collection_package_delete
     excludes:
       - oraclelinux-9
@@ -501,6 +512,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_delete
+
   - name: collection_package_update
     excludes:
       - oraclelinux-9
@@ -514,6 +526,7 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/collection_package_update
+
   - name: collection_package_update_excludes
     excludes:
       - oraclelinux-9
@@ -735,6 +748,18 @@ suites:
       inspec_tests:
         - path: test/integration/default
         - path: test/integration/eventconf
+  - name: import_vendor_events
+    excludes:
+      - oraclelinux-9
+      - oraclelinux-10
+      - preinstalled-34-oraclelinux-9
+      - preinstalled-oraclelinux-9
+    provisioner:
+      policyfile: policyfiles/import_vendor_events.rb
+    verifier:
+      inspec_tests:
+        - path: test/integration/default
+        - path: test/integration/import_vendor_events
   - name: event
     excludes:
       - oraclelinux-9
