@@ -754,6 +754,7 @@ suites:
       - oraclelinux-10
       - preinstalled-34-oraclelinux-9
       - preinstalled-oraclelinux-9
+      - meridian-el10
     provisioner:
       policyfile: policyfiles/import_vendor_events.rb
     verifier:
