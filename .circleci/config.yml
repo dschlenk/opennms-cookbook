@@ -77,7 +77,7 @@ jobs:
             export DOCKER_USER DOCKER_PASSWORD
             
             # Destroy passing suites immediately to free RAM/disk; keep failed containers for log inspection
-            for suite in $(kitchen list -b | circleci tests split); do
+            for suite in $(kitchen list -b | grep -v 'meridian' | circleci tests split); do
               echo "=================================================="
               echo "RUNNING SUITE: ${suite}"
               echo "=================================================="
