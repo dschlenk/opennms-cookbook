@@ -40,4 +40,3 @@ end
 
 # Ensure Provisiond finishes syncing before InSpec runs
 wait_for_requisition_sync('localhost')
-

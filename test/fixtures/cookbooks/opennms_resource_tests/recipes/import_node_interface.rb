@@ -69,5 +69,10 @@ opennms_import_node_interface '10.0.0.3' do
   action [:create_if_missing, :delete]
 end
 
-# Ensure Provisiond finishes syncing before InSpec runs
-wait_for_requisition_sync('dry-source')
+# Ensure Provisiond finishes syncing after the delayed DELETE of 10.0.0.3 completes
+wait_for_requisition_sync(
+  'dry-source',
+  after_resource: 'http_request[opennms_import_node_interface DELETE dry-source / interfaceTestNodeID / 10.0.0.3]',
+  resync: true,
+  absent_ips: ['10.0.0.3']
+)
