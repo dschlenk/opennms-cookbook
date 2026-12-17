@@ -61,3 +61,6 @@ opennms_import_node_interface_service 'UDP' do
   ip_addr '72.72.72.74'
   action [:create_if_missing, :delete]
 end
+
+# Ensure Provisiond finishes syncing before InSpec runs
+wait_for_requisition_sync('dry-source')

@@ -40,3 +40,6 @@ opennms_import_node 'nodeC' do
   sync_wait_periods 30
   sync_wait_secs 10
 end
+
+# Ensure Provisiond finishes syncing before InSpec runs
+wait_for_requisition_sync('dry-source')

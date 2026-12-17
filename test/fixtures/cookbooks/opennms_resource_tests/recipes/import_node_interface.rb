@@ -68,3 +68,6 @@ opennms_import_node_interface '10.0.0.3' do
   foreign_id iface_node_foreign_id
   action [:create_if_missing, :delete]
 end
+
+# Ensure Provisiond finishes syncing before InSpec runs
+wait_for_requisition_sync('dry-source')
