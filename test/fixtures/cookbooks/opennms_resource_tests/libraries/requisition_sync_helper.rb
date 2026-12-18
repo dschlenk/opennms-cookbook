@@ -25,9 +25,12 @@ module OpennmsResourceTests
 
           if resync
             # Wait for the initial pre-DELETE import to provision the nodes first,
-            # then trigger a fresh import so Provisiond deploys the post-DELETE requisition.
+            # ensure any raced DELETE is applied, then trigger a fresh import.
             OpennmsResourceTests::RequisitionSyncHelper.wait_for_sync_converged(
               req_uri, nodes_uri, admin_user, admin_pass, foreign_source, deadline, timeout
+            )
+            OpennmsResourceTests::RequisitionSyncHelper.ensure_absent_deleted(
+              req_uri, admin_user, admin_pass, absent_ips, absent_services
             )
             OpennmsResourceTests::RequisitionSyncHelper.trigger_requisition_import(import_uri, admin_user, admin_pass)
           end
@@ -41,6 +44,48 @@ module OpennmsResourceTests
         action :nothing
         subscribes :run, target_resource, :delayed
       end
+    end
+
+    def self.ensure_absent_deleted(req_uri, user, pass, absent_ips, absent_services)
+      return if absent_ips.empty? && absent_services.empty?
+
+      req_doc = fetch_xml(req_uri, user, pass)
+      return unless req_doc
+
+      req_doc.get_elements('/model-import/node').each do |node_el|
+        fid = node_el.attributes['foreign-id']
+        next if fid.nil? || fid.empty?
+
+        encoded_fid = URI.encode_uri_component(fid)
+        node_el.get_elements('interface').each do |iface_el|
+          ip = iface_el.attributes['ip-addr']
+          next if ip.nil? || ip.empty?
+
+          encoded_ip = URI.encode_uri_component(ip)
+          if absent_ips.include?(ip)
+            del_uri = URI.parse("#{req_uri}/nodes/#{encoded_fid}/interfaces/#{encoded_ip}")
+            send_delete(del_uri, user, pass)
+            next
+          end
+
+          iface_el.get_elements('monitored-service').each do |svc_el|
+            svc = svc_el.attributes['service-name']
+            next unless absent_services.include?(svc)
+
+            encoded_svc = URI.encode_uri_component(svc)
+            del_uri = URI.parse("#{req_uri}/nodes/#{encoded_fid}/interfaces/#{encoded_ip}/services/#{encoded_svc}")
+            send_delete(del_uri, user, pass)
+          end
+        end
+      end
+    end
+
+    def self.send_delete(uri, user, pass)
+      req = Net::HTTP::Delete.new(uri)
+      req.basic_auth(user, pass)
+      Net::HTTP.start(uri.hostname, uri.port) { |http| http.request(req) }
+    rescue StandardError
+      nil
     end
 
     def self.wait_for_sync_converged(req_uri, nodes_uri, user, pass, foreign_source, deadline, timeout, absent_ips: [], absent_services: [])
