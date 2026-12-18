@@ -394,7 +394,7 @@ You'll need to provide your own `yum_repository` resource to access the Meridian
 meridian_repo_credentials = chef_vault_item('meridian_credentials', 'repo')
 yum_repository 'meridian' do
   description 'Meridian for Red Hat Enterprise Linux and CentOS'
-  baseurl 'https://opennms.com'
+  baseurl 'https://meridian.opennms.com/packages/2026/stable/rhel10'
   username meridian_repo_credentials['user']
   password meridian_repo_credentials['password']
   gpgkey 'http://yum.opennms.org/OPENNMS-GPG-KEY'
