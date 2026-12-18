@@ -30,7 +30,7 @@ class Opennms::Upgrade
       version = shell_out("/bin/rpm -q --queryformat '%{VERSION}-%{RELEASE}\n' #{@node['opennms']['package']}-core")
       package = @node['opennms']['package']
       # support upgrading from horizon
-      if version.exitstatus != 0 && package.eql?('meridian')
+      if version.exitstatus != 0 && !package.eql?('opennms')
         package = 'opennms'
         version  = shell_out("/bin/rpm -q --queryformat '%{VERSION}-%{RELEASE}\n' opennms-core")
       end
@@ -39,6 +39,12 @@ class Opennms::Upgrade
       return version.stdout.chomp != @node['opennms']['version']
     end
     false
+  end
+
+  def replace?
+    package = @node['opennms']['package']
+    return false if package.eql?('opennms')
+    shell_out('/bin/rpm -q opennms-core').exitstatus == 0
   end
 
   def upgraded?

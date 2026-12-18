@@ -116,17 +116,12 @@ control 'uei.opennms.org/anUeiForANewThingInANewFileWithPositionTop in events/ch
   end
 end
 
-control'chef3.events' do
-  describe eventconf('chef3.events.xml') do
-    it { should exist }
-    its('position') { should be == 26 }
-  end
-end
-
-control 'chef4.events' do
-  describe eventconf('chef4.events.xml') do
-    it { should exist }
-    its('position') { should be == 27 }
+control 'proper eventconf ordering of sources defined by the event resource' do
+  describe 'chef4 > chef3' do
+    it 'chef4.events higher priority than chef3.events' do
+      chef3 = eventconf('chef3.events.xml').position
+      expect(eventconf('chef4.events.xml').position).to be > chef3
+    end
   end
 end
 

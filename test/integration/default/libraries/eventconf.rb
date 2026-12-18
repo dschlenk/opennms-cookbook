@@ -33,7 +33,7 @@ EOL
     total_records = 1
     begin
       while match.nil? && sources.size < total_records
-        resp = inspec.http("http://localhost:8980/opennms/api/v2/eventconf/filter/sources?sortBy=name&filter=#{source_name}&limit=#{limit}&offset=#{offset}", auth: { user: 'admin', pass: 'admin' })
+        resp = inspec.http("http://localhost:8980/opennms/api/v2/eventconf/filter/sources?sortBy=name&filter=#{URI.encode_uri_component(source_name)}&limit=#{limit}&offset=#{offset}", auth: { user: 'admin', pass: 'admin' })
         if resp.status == 204 # none found
           break
         end

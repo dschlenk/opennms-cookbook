@@ -17,7 +17,8 @@
 * [notifications](notifications.md)
 * [scriptd](scriptd.md)
 * [translation\_specs](translation_specs.md)
-* [opennms\_jms_nb_destination](jms_nb_destination.md)
+* [opennms\_jms\_nb\_destination](jms_nb_destination.md)
+* [opennms\_trapd\_config and opennms\_trapd\_snmpv3\_user](trapd.md)
 
 ### Service Assurance
 
@@ -40,8 +41,8 @@
 
 ### Provisioning and Discovery
 
-* [opennms\_disco\_range, opennms\_disco\_specific, opennms\_disco\_url](documentation/disco.md)
-* [opennms\_foreign\_source, opennms\_service\_detector, opennms\_policy, opennms\_import, opennms\_import\_node, opennms\_import\_node\_interface, opennms\_import\_node\_interface\_service](documentation/provisioning.md)
+* [opennms\_disco\_range, opennms\_disco\_specific, opennms\_disco\_url](disco.md)
+* [opennms\_foreign\_source, opennms\_service\_detector, opennms\_policy, opennms\_import, opennms\_import\_node, opennms\_import\_node\_interface, opennms\_import\_node\_interface\_service](provisioning.md)
 
 ### Presentation
 

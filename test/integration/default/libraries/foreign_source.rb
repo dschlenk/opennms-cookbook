@@ -18,7 +18,7 @@ class ForeignSource < Inspec.resource(1)
 
   def initialize(name)
     # parsed_url = Addressable::URI.parse("http://admin:admin@localhost:#{port}/opennms/rest/foreignSources/#{name}").normalize.to_str
-    fs = inspec.http("http://localhost:8980/opennms/rest/foreignSources/#{name}", auth: { user: 'admin', pass: 'admin' }).body
+    fs = inspec.http("http://localhost:8980/opennms/rest/foreignSources/#{URI.encode_uri_component(name)}", auth: { user: 'admin', pass: 'admin' }).body
     doc = REXML::Document.new(fs)
     fs_el = doc.elements["/foreign-source[@name = '#{name}']"]
     @exists = !fs_el.nil?

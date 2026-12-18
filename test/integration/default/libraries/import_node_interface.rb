@@ -20,7 +20,7 @@ class ImportNodeInterface < Inspec.resource(1)
   '
 
   def initialize(ip_addr, foreign_source_name, foreign_id)
-    url = "http://localhost:8980/opennms/rest/requisitions/#{foreign_source_name}/nodes/#{foreign_id}/interfaces/#{ip_addr}"
+    url = "http://localhost:8980/opennms/rest/requisitions/#{URI.encode_uri_component(foreign_source_name)}/nodes/#{URI.encode_uri_component(foreign_id)}/interfaces/#{URI.encode_uri_component(ip_addr)}"
     response = inspec.http(url, auth: { user: 'admin', pass: 'admin' })
     @exists = false
     return if response.status == 404

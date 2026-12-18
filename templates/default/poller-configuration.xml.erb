@@ -39,7 +39,7 @@
          <pattern><%= service[:pattern].encode(:xml => :text) %></pattern>
         <% end -%>
         <% service[:parameters].each do |k, v| -%>
-         <parameter key=<%= k.encode(:xml => :attr) %><%= v['value'].nil? ? '' : " value=\"#{v['value'].to_s.gsub("&", "&amp;").gsub("\"", "&quot;").gsub("<", "&lt;")}\"" %><%= v['configuration'].nil? ? ' /' : ''%>>
+         <parameter key=<%= k.encode(:xml => :attr) %><%= (v['value'].nil? || v['value'].empty?) ? '' : " value=\"#{v['value'].to_s.gsub("&", "&amp;").gsub("\"", "&quot;").gsub("<", "&lt;")}\"" %><%= v['configuration'].nil? ? ' /' : '' %>>
   <% unless v['configuration'].nil? -%>
             <%= v['configuration'].to_s %>
          </parameter>

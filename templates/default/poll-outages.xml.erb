@@ -2,7 +2,6 @@
 <% @poll_outages.each do |name, outage| -%>
   <outage name=<%= name.encode(:xml => :attr) %> type=<%= outage[:type].encode(:xml => :attr) %>>
   <% outage[:times].each do |time| -%>
-      <% Chef::Log.info("time #{time}") -%>
     <time<%= time['id'].nil? ? '' : " id=#{time['id'].encode(:xml => :attr)}" %><%= time['day'].nil? ? '' : " day=#{time['day'].encode(:xml => :attr)}" %> begins=<%= time['begins'].encode(:xml => :attr) %> ends=<%= time['ends'].encode(:xml => :attr) %>/>
   <% end unless outage[:times].nil? -%>
   <% outage[:interfaces].each do |interface| -%>

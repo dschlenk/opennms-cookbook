@@ -31,7 +31,6 @@ class Snmpv3User < Inspec.resource(1)
       xpath += " and @engine-id = '#{engine_id}'"
     end
     xpath += ']'
-    puts "xpath #{xpath}"
     @exists = false
     @params = {}
     doc.elements.each(xpath) do |u|
