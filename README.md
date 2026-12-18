@@ -34,7 +34,6 @@ The following dependencies must be satisfied for the `default` recipe to success
 OpenNMS Horizon 36 requires a **JDK 21** runtime. Take a look at the fixture cookbook `openjdk21` in `test/fixtures/cookbooks` for an example.
 Set `node['opennms']['jre_path']` to the home directory of a specific runtime if you cannot rely on the algorithm used by the `runjava -s` command to find the correct runtime.
 
-
 #### Postgres
 
 An OpenNMS Horizon 36 instance needs a **PostgreSQL 14 or later** server to function.
@@ -381,21 +380,21 @@ See the template and default attributes source for more details on using these t
 
 ## Meridian
 
-Those using Meridian 2025 can use this cookbook by setting the following node attributes in a wrapper cookbook, environment, role, policy, etc:
+Those using Meridian 2026 can use this cookbook by setting the following node attributes in a wrapper cookbook, environment, role, policy, etc:
 
-```
+```ruby
 default['opennms']['package_name'] = 'meridian'
-default['opennms']['version'] = '2025.0.12-1'
+default['opennms']['version'] = '2026.0.3-1'
 default['opennms']['manage_repos'] = false
 ```
 
 You'll need to provide your own `yum_repository` resource to access the Meridian packages using your credentials. An example:
 
-```
+```ruby
 meridian_repo_credentials = chef_vault_item('meridian_credentials', 'repo')
 yum_repository 'meridian' do
   description 'Meridian for Red Hat Enterprise Linux and CentOS'
-  baseurl 'https://meridian.opennms.com/packages/2025/stable/rhel9'
+  baseurl 'https://opennms.com'
   username meridian_repo_credentials['user']
   password meridian_repo_credentials['password']
   gpgkey 'http://yum.opennms.org/OPENNMS-GPG-KEY'
