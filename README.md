@@ -31,12 +31,12 @@ The following dependencies must be satisfied for the `default` recipe to success
 
 #### Java
 
-You'll need to install a compatible Java runtime. Take a look at the fixture cookbook `openjdk21` in `test/fixtures/cookbooks` for an example.
-Set `node['opennms']['jre_path']` to the home directory of a specific runtime if you cannot rely on the algorithm used by the `run_java -s` command to find the correct runtime.
+OpenNMS Horizon 36 requires a **JDK 21** runtime. Take a look at the fixture cookbook `openjdk21` in `test/fixtures/cookbooks` for an example.
+Set `node['opennms']['jre_path']` to the home directory of a specific runtime if you cannot rely on the algorithm used by the `runjava -s` command to find the correct runtime.
 
 #### Postgres
 
-An OpenNMS Horizon instance needs a PostgreSQL server to function.
+An OpenNMS Horizon 36 instance needs a **PostgreSQL 14 or later** server to function.
 You must provide the node with a Chef vault named `node['opennms']['postgresql']['user_vault']` (defaults to `Chef::Config['node_name']`) that contains an item named `node['opennms']['postgresql']['user_vault_item']` (defaults to `postgres_users`) with objects named `postgres` and `opennms`, each with string values named `password`, like this:
 
 ```js
@@ -307,7 +307,7 @@ See the template or default attributes file for available options.
 
 ### etc/jms-northbounder-configuration.xml
 
-Configures the JMS Northbounder introduced in version 17.0.0. See the default attributes under the `jms_nbi` key for configuration options. You may also need to set some JMS related attributes under the `properties` key.
+Configures the JMS Northbounder introduced in version 17.0.0. Starting in OpenNMS Horizon 36, the JMS northbounder daemon was removed and this configuration (along with `opennms_jms_nb_destination`) is a no-op; it may return in a future release. On earlier versions, see the default attributes under the `jms_nbi` key for configuration options and any JMS-related attributes under the `properties` key.
 
 ### etc/enlinkd-configuration.xml
 
@@ -380,21 +380,21 @@ See the template and default attributes source for more details on using these t
 
 ## Meridian
 
-Those using Meridian 2025 can use this cookbook by setting the following node attributes in a wrapper cookbook, environment, role, policy, etc:
+Those using Meridian 2026 can use this cookbook by setting the following node attributes in a wrapper cookbook, environment, role, policy, etc:
 
-```
+```ruby
 default['opennms']['package_name'] = 'meridian'
-default['opennms']['version'] = '2025.0.12-1'
+default['opennms']['version'] = '2026.0.3-1'
 default['opennms']['manage_repos'] = false
 ```
 
 You'll need to provide your own `yum_repository` resource to access the Meridian packages using your credentials. An example:
 
-```
+```ruby
 meridian_repo_credentials = chef_vault_item('meridian_credentials', 'repo')
 yum_repository 'meridian' do
   description 'Meridian for Red Hat Enterprise Linux and CentOS'
-  baseurl 'https://meridian.opennms.com/packages/2025/stable/rhel9'
+  baseurl 'https://meridian.opennms.com/packages/2026/stable/rhel10'
   username meridian_repo_credentials['user']
   password meridian_repo_credentials['password']
   gpgkey 'http://yum.opennms.org/OPENNMS-GPG-KEY'

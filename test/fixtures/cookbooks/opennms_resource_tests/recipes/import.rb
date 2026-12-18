@@ -11,3 +11,6 @@ end
 opennms_import 'dry-source' do
   foreign_source_name 'dry-source'
 end
+
+# Ensure Provisiond finishes syncing before InSpec runs
+wait_for_requisition_sync('saucy-source')

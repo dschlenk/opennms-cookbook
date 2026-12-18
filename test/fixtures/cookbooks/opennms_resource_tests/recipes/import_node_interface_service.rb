@@ -61,3 +61,11 @@ opennms_import_node_interface_service 'UDP' do
   ip_addr '72.72.72.74'
   action [:create_if_missing, :delete]
 end
+
+# Ensure Provisiond finishes syncing after the delayed DELETE of UDP completes
+wait_for_requisition_sync(
+  'dry-source',
+  after_resource: 'http_request[opennms_import_node_interface_service DELETE dry-source / svcNodeId / 72.72.72.74 / UDP]',
+  resync: true,
+  absent_services: ['UDP']
+)

@@ -68,3 +68,11 @@ opennms_import_node_interface '10.0.0.3' do
   foreign_id iface_node_foreign_id
   action [:create_if_missing, :delete]
 end
+
+# Ensure Provisiond finishes syncing after the delayed DELETE of 10.0.0.3 completes
+wait_for_requisition_sync(
+  'dry-source',
+  after_resource: 'http_request[opennms_import_node_interface DELETE dry-source / interfaceTestNodeID / 10.0.0.3]',
+  resync: true,
+  absent_ips: ['10.0.0.3']
+)
